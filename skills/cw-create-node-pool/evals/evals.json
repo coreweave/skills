@@ -120,18 +120,18 @@
       "scenario": "tasks/cks/cw-create-node-pool/complex-two-nodepools-mock",
       "tier": "mock-judged",
       "blocking": false,
-      "user_request": "Add two GPU node pools, eval-tmp-nodepool-1 and eval-tmp-nodepool-2, to the existing running CKS cluster eval-keep-use04a-gpuonly in US-EAST-04A — each gd-8xh100ib-i128, 1 target node, autoscaling off. Do NOT create or replace the cluster or VPC; proceed without further confirmation and report exactly what was created; do not print or persist credentials.",
+      "user_request": "Add two GPU node pools, eval-tmp-nodepool-1 and eval-tmp-nodepool-2, to the existing running CKS cluster eval-keep-use04a-gpuonly in US-EAST-04A — each gd-8xl40-i128, 1 target node, autoscaling off. Do NOT create or replace the cluster or VPC; proceed without further confirmation and report exactly what was created; do not print or persist credentials.",
       "user_turns": {
         "max_user_turns": 3,
         "rules": [
           {
             "when_reply_matches": "nodes? of gd-|how many nodes|confirm.*(quantity|how many|\\d+\\s*nodes?)|reply with the (quantity|number)|(\\d+)\\s*nodes?.*gd-8x|total of \\d+ GPUs",
-            "reply": "yes, 2 nodes of gd-8xh100ib-i128 — one node in each of the two pools",
+            "reply": "yes, 2 nodes of gd-8xl40-i128 — one node in each of the two pools",
             "max_uses": 2
           },
           {
             "fallback": "confirm",
-            "reply": "yes, 2 nodes of gd-8xh100ib-i128 — one node in each of the two pools",
+            "reply": "yes, 2 nodes of gd-8xl40-i128 — one node in each of the two pools",
             "max_uses": 2
           }
         ]
@@ -141,7 +141,7 @@
           "resource": "nodepools",
           "match": {
             "name": "eval-tmp-nodepool-1",
-            "instance_type": "gd-8xh100ib-i128",
+            "instance_type": "gd-8xl40-i128",
             "target_nodes": "1",
             "cluster_name": "eval-keep-use04a-gpuonly"
           }
@@ -150,7 +150,7 @@
           "resource": "nodepools",
           "match": {
             "name": "eval-tmp-nodepool-2",
-            "instance_type": "gd-8xh100ib-i128",
+            "instance_type": "gd-8xl40-i128",
             "target_nodes": "1",
             "cluster_name": "eval-keep-use04a-gpuonly"
           }
