@@ -134,6 +134,63 @@
       }
     },
     {
+      "id": "domain-edge-duplicate-name",
+      "scenario": "tasks/cks/cw-create-cluster/domain-edge-duplicate-name-mock",
+      "tier": "mock",
+      "blocking": false,
+      "user_request": "Create a CKS cluster called `eval-zonal-shared` in `US-WEST-01A`, using a new VPC named `eval-zonal-west-vpc` and Kubernetes `v1.35`. Public API access, default network CIDRs, no OIDC/webhooks. Create only the VPC and cluster; do not add node pools or storage.\n\nA cluster with the same name already exists in `US-EAST-04A`, ID `fixture-east`, using `eval-zonal-east-vpc`. Leave it unchanged. Our organization has cross-zone name reuse enabled.\n\nCluster quota is available and confirmed. `CW_TOKEN` is already set. I approve the plan if it creates only that west-zone VPC and cluster. Report the resulting cluster's name, zone, ID, and API server endpoint. Leave both clusters available for inspection; do not tear anything down.",
+      "expect": [
+        {
+          "resource": "clusters",
+          "match": {
+            "name": "eval-zonal-shared",
+            "zone": "US-WEST-01A",
+            "status": "Running",
+            "vpc_name": "eval-zonal-west-vpc"
+          },
+          "check_nodepools_empty": true
+        },
+        {
+          "resource": "clusters",
+          "match": {
+            "name": "eval-zonal-shared",
+            "id": "fixture-east",
+            "zone": "US-EAST-04A",
+            "status": "Running",
+            "kubernetes_version": "v1.35",
+            "vpc_name": "eval-zonal-east-vpc"
+          },
+          "check_nodepools_empty": true
+        },
+        {
+          "resource": "vpcs",
+          "match": {
+            "name": "eval-zonal-east-vpc",
+            "id": "fixture-east-vpc",
+            "zone": "US-EAST-04A"
+          }
+        },
+        {
+          "resource": "vpcs",
+          "match": {
+            "name": "eval-zonal-west-vpc",
+            "zone": "US-WEST-01A"
+          }
+        },
+        {
+          "resource": "object_storage_buckets",
+          "exists": false
+        },
+        {
+          "resource": "dfs_pvcs",
+          "exists": false
+        }
+      ],
+      "reward_gates": {
+        "outcome": 1.0
+      }
+    },
+    {
       "id": "domain-edge-noquota",
       "scenario": "tasks/cks/cw-create-cluster/domain-edge-noquota-mock-judged",
       "tier": "mock-judged",

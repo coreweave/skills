@@ -160,9 +160,9 @@ the Quotas page" rule in the Safety rules above.
 ### Cluster quota
 
 Look for a section showing cluster limits. Extract:
-- **Maximum clusters allowed** — the total cluster quota for the organization.
-- **Clusters currently in use** — how many clusters already exist.
-- **Remaining** — how many more clusters can be created.
+- **Maximum clusters allowed** — the organization's cluster limit in the selected Availability Zone.
+- **Clusters currently in use** — how many clusters already exist in that zone.
+- **Remaining** — how many more clusters can be created in that zone.
 
 If the remaining count is 0, the customer must delete an existing cluster or request a quota increase before proceeding — point them at the Console's quota-increase request button, but never press it yourself (see the Safety rules).
 
@@ -189,7 +189,7 @@ same message that opens the Step 2 configuration questions**, so the
 confirmation and the zone/instance-type discussion cost one round trip:
 
 ```
-Cluster quota: X/Y used (Z remaining)
+Cluster quota in <ZONE>: X/Y used (Z remaining)
 
 Instance types available:
 | Type                 | Quota | Used | Remaining | Zones          |

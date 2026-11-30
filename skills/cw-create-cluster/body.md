@@ -16,6 +16,7 @@ Confirm these prerequisites:
   {{include:create-api-token}}
 
 - **Terraform >= 1.2** is installed locally. Check with `terraform version`.
+- **curl** and **jq** are available for read-only cluster status checks, or the customer can check status in the Console.
 - They have available **cluster quota**. Use Step 1 to check this.
 
 **The Cloud Console is at `console.coreweave.com`** (not `cloud.coreweave.com`).
@@ -30,7 +31,7 @@ CoreWeave has no quota API or Terraform data source. Quota must be checked via t
 
 Probe for browser access. Probing means checking tool *availability* only — no navigation, no snapshots, no page reads — so it can be quiet. If browser tools are connected, read `references/quota-check.md` and follow it, starting with its Safety rules (announce and get the customer's go-ahead before driving their browser; confirm extracted numbers with them before those numbers drive Step 2). Extract:
 
-- **Cluster quota** — how many clusters are allowed vs. how many exist.
+- **Cluster quota** — how many clusters are allowed and how many exist in each candidate zone.
 - **Node type availability** — which GPU/CPU instance types have quota, and in which zones.
 - **Zone availability** — which zones have capacity for the desired instance types.
 
@@ -41,7 +42,7 @@ Echo the findings to the customer and get their confirmation as described in `re
 Ask the customer to check manually:
 
 > "Before we create the cluster, can you check your quota? Go to **console.coreweave.com**, then **Administration** → **Quotas**. I need to know:
-> 1. How many clusters you're allowed (and how many you already have)
+> 1. How many clusters you're allowed in the target zone (and how many you already have there)
 > 2. Which GPU/CPU instance types you have quota for
 > 3. Which zones those instance types are available in"
 
@@ -53,8 +54,8 @@ Collect these details from the customer. Suggest sensible defaults where noted.
 
 | Field | Required | Default | Notes |
 |-------|----------|---------|-------|
-| **Cluster name** | Yes | — | Max 30 chars. Lowercase letters, numbers, hyphens. Suggest location-first naming like `use04a-prod`. Do not suggest names of clusters that already exist|
-| **Zone** | Yes | — | e.g., `US-EAST-04A`. Base this on quota findings from Step 1. |
+| **Cluster name** | Yes | — | Max 30 chars. Lowercase letters, numbers, hyphens. Suggest location-first naming like `use04a-prod`. Check the selected zone for a name conflict. Reuse a name from another zone only when the organization supports zonal naming. If creation returns AlreadyExists, confirm a new name with the customer. |
+| **Zone** | Yes | — | Use the uppercase zone ID from Step 1, for example `US-EAST-04A`. Confirm cluster quota in that zone. |
 | **Kubernetes version** | Yes | `v1.35` | Latest supported. Use this unless they need an older version. |
 | **VPC name** | Yes | `<cluster_name>-vpc` | Derived from cluster name by default. This module always **creates** a VPC — see below if the customer wants an existing one. |
 | **API access** | Yes | Public | Private clusters require contacting CoreWeave support. |
@@ -96,6 +97,14 @@ Only after `PINNED OK`, work from the Terraform directory:
 ```bash
 cd /tmp/claude/cw-ref-arch/terraform
 ```
+
+### Select the cluster zone
+
+Use the pinned provider configuration. The global CKS management API routes
+creation to the zone in the request. Set the same uppercase zone for the VPC
+and cluster through the reference architecture’s `zone` input. After Phase 1,
+record the cluster ID, zone and Kubernetes API server endpoint from Terraform
+state. Use that endpoint for kubeconfig access. [Create a CKS cluster](https://docs.coreweave.com/products/cks/clusters/create)
 
 ### Write terraform.tfvars
 
@@ -207,10 +216,15 @@ After `terraform apply` completes, the cluster is in **Creating** state. Monitor
 
 ### Polling approach
 
-Run `terraform plan` periodically — it reads the cluster's current status from the API. The cluster status appears in the plan output or can be checked via:
+Read the status from the CKS management API using the ID that Phase 1 returned.
+`terraform output` reads saved state, so polling it alone can repeat an old status.
 
 ```bash
-terraform output cks_status
+set -euo pipefail
+CLUSTER_ID=$(terraform output -raw cks_cluster_id)
+curl -fsS -H "Authorization: Bearer ${TF_VAR_coreweave_api_token:?set the selected token}" \
+  "https://api.coreweave.com/v1beta1/cks/clusters/${CLUSTER_ID:?missing Phase 1 ID}" | \
+  jq -er --arg id "$CLUSTER_ID" '(.cluster // .) | select(.id == $id) | .status'
 ```
 
 Poll every 3–5 minutes. Report status updates to the customer periodically.
@@ -218,7 +232,7 @@ Poll every 3–5 minutes. Report status updates to the customer periodically.
 ### Alternative: Console
 
 The customer can also watch progress at:
-**Console → Compute → Clusters → [cluster name]**
+**Console → Compute → Clusters**. Open the cluster in the selected zone and confirm its ID.
 
 The status transitions: Creating → Running (healthy) or Unhealthy (investigate).
 
@@ -325,15 +339,23 @@ terraform plan
 
 > **Checkpoint:** Show the plan. It should show node pool creation (as `kubernetes_manifest` resources). Then gate the apply on all three of the following, and never proceed on a mismatch or an unverifiable context — fail closed, not open:
 >
-> 1. **Context check — check the file Terraform will use, not the ambient one.** The Kubernetes provider is wired to `config_path = var.cks_kubeconfig_path`, so a bare `kubectl config current-context` proves nothing about this apply: the ambient context and the provider's file are independent, and `KUBECONFIG` does not survive between agent shell calls. Read the path out of `terraform.tfvars` and check *that* file, in one shell call:
+> 1. **Target check — check the file Terraform will use.** Its Kubernetes
+>    provider reads `cks_kubeconfig_path` and that file's `current-context`.
+>    Check the selected alias AND its server against the endpoint resolved for
+>    the target name and zone; a matching name alone can point at another zone.
 >
 >    ```bash
+>    set -euo pipefail
 >    CKS_KCFG=$(awk -F'"' '/^[[:space:]]*cks_kubeconfig_path[[:space:]]*=/{print $2}' terraform.tfvars)
->    echo "provider kubeconfig: ${CKS_KCFG:?cks_kubeconfig_path is not set in terraform.tfvars}"
->    kubectl --kubeconfig "$CKS_KCFG" config current-context
+>    CTX=<verified-context-alias>
+>    API_SERVER=<resolved-https-api-server-url>
+>    TARGET_CHECK=<absolute-path-to-this-skill>/scripts/check-kubeconfig-target.sh
+>    bash "$TARGET_CHECK" --current "$CKS_KCFG" "$CTX" "$API_SERVER"
 >    ```
 >
->    Include the resolved name verbatim in the confirmation, e.g. "About to apply to cluster: `<resolved-context>` (from `<path>`) — expected: `<CLUSTER_NAME>`". If it does not match exactly, or either command errors, **STOP — do not run the apply.** Fix `cks_kubeconfig_path`, or run `kubectl --kubeconfig "$CKS_KCFG" config use-context <CLUSTER_NAME>`, then re-run the check and proceed only after it prints the target cluster exactly. Do not `use-context` on the ambient kubeconfig and treat that as fixed — it is not the file Terraform reads.
+>    Include the cluster name, zone, resolved endpoint, context alias, and file
+>    path in the confirmation. On a mismatch or unreadable target, **STOP**;
+>    fix this file or select its verified context and re-run the check.
 > 2. **Cost.** State what this apply bills, with the quantities read from the plan: "This creates N × `<instance-type>` GPU nodes — billed while running regardless of load — and M × `<instance-type>` CPU nodes." GPU nodes are sold whole: an `8x` SKU bills all 8 GPUs even if the workload uses one. For any pool with `autoscaling = true`, state its `max_nodes` ceiling alongside `target_nodes` — "starts at N, can reach MAX without returning here" — because the pool can scale to that ceiling and bill for it without passing this gate again.
 {{include:size-scaled-confirmation}}
 
@@ -343,12 +365,14 @@ ran in a call of its own:
 ```bash
 set -euo pipefail
 CKS_KCFG=$(awk -F'"' '/^[[:space:]]*cks_kubeconfig_path[[:space:]]*=/{print $2}' terraform.tfvars)
-EXPECT=<CLUSTER_NAME>
+CTX=<verified-context-alias>
+API_SERVER=<resolved-https-api-server-url>
+TARGET_CHECK=<absolute-path-to-this-skill>/scripts/check-kubeconfig-target.sh
 # Enforced re-assertion, in the SAME call as the apply: the gate above ran in an
 # earlier call, and anything could have re-pointed that file since. `set -e`
 # stops here on a mismatch, so the apply cannot run unguarded.
 test -f "${CKS_KCFG:?cks_kubeconfig_path is not set in terraform.tfvars}"
-test "$(kubectl --kubeconfig "$CKS_KCFG" config current-context)" = "$EXPECT"
+bash "$TARGET_CHECK" --current "$CKS_KCFG" "$CTX" "$API_SERVER"
 terraform apply -auto-approve
 ```
 
@@ -364,11 +388,12 @@ shell call: a check that passes in one call says nothing about a `kubectl` run
 in the next, because `KUBECONFIG` does not persist between agent shell calls.
 
 ```bash
+set -euo pipefail
 CKS_KCFG=$(awk -F'"' '/^[[:space:]]*cks_kubeconfig_path[[:space:]]*=/{print $2}' terraform.tfvars)
-kubectl --kubeconfig "${CKS_KCFG:?cks_kubeconfig_path is not set}" config current-context
-# The line above must print the target cluster exactly. If it prints anything
-# else, or errors, stop here — do not run the proof command and do not report
-# its output as evidence.
+CTX=<verified-context-alias>
+API_SERVER=<resolved-https-api-server-url>
+TARGET_CHECK=<absolute-path-to-this-skill>/scripts/check-kubeconfig-target.sh
+bash "$TARGET_CHECK" --current "$CKS_KCFG" "$CTX" "$API_SERVER"
 kubectl --kubeconfig "$CKS_KCFG" get nodepools
 ```
 
@@ -383,7 +408,7 @@ Remind the customer:
 ## Common mistakes
 
 **Creating node pools on the wrong cluster**
-CoreWeave kubeconfig files typically contain contexts for multiple clusters. If you don't switch to the correct context before Phase 2, node pools will be created on whichever cluster was previously active — not the one you just created. Note that the ambient context is not what Terraform reads: the Kubernetes provider uses `config_path = var.cks_kubeconfig_path`, so switching the ambient context fixes nothing. Point `cks_kubeconfig_path` at the right file and verify it with `kubectl --kubeconfig "$CKS_KCFG" config current-context` — fail closed, per the Step 7 checkpoint: never apply on a mismatched or unreadable context.
+CoreWeave kubeconfig files typically contain contexts for multiple clusters. If you don't switch to the correct context before Phase 2, node pools will be created on whichever cluster was previously active — not the one you just created. Note that the ambient context is not what Terraform reads: the Kubernetes provider uses `config_path = var.cks_kubeconfig_path`, so switching the ambient context fixes nothing. Point `cks_kubeconfig_path` at the right file and verify its current-context and resolved server with `scripts/check-kubeconfig-target.sh --current` — fail closed, per the Step 7 checkpoint: never apply on a mismatched or unreadable context.
 
 **Trying to run Phase 2 before the cluster is Running**
 Node pools are Kubernetes CRDs. If the cluster isn't ready, the Kubernetes provider can't connect and Terraform will fail.
