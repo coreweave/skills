@@ -701,6 +701,10 @@ kc get ingress -n inference
 ```
 
 **Pass criteria:** Ingress shows the expected hostname and the correct backend service.
+When the cluster has a namesake in another zone, verify that public DNS for this
+hostname resolves to the public address on the verified cluster’s Traefik Service
+before testing the endpoint. If the address belongs to the other cluster, stop and
+resolve the DNS assignment before sending inference requests.
 
 ### 7.5 — Health check
 

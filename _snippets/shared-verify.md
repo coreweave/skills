@@ -92,7 +92,7 @@ name is ambiguous. Metrics and dashboard evidence must identify that same target
 For a global metrics query, validate the available label set or documented
 endpoint scope before aggregating. When names repeat across zones, add a
 confirmed zone or cluster-ID selector, or use a confirmed endpoint scope that
-isolates the target. Do not guess a label name. If you cannot establish that
+isolates the target. For a series that exposes `zone`, add an exact matcher using its observed label value before taking the maximum. Verify the labels on the metric you are querying. If you cannot establish that
 scope, skip the global query and use the verified in-cluster path in Tier 3;
 a non-zero value from a namesake cluster is not proof about this workload.
 

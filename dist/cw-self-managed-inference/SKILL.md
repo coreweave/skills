@@ -233,7 +233,13 @@ Record the organization, cluster name, zone, returned cluster ID (when
 available), and API server endpoint from the same cluster record in Terraform
 state, the Console, or a supported API response. Names may repeat across zones.
 If a name is ambiguous and the zone is missing, ask for the zone before selecting
-an endpoint. A zone-scoped list is not an inventory of every zone.
+an endpoint. For cross-zone discovery use the [global cluster list](https://docs.coreweave.com/products/cks/reference/cks-api/clusterservice/list-clusters)
+at `https://api.coreweave.com/v1beta1/cks/clusters`. Select by name and zone and
+use the returned ID for subsequent management reads. If a partial list reports
+unreachable zones, retry before concluding a name is unique or absent. A zonal
+management request (for example,
+`https://cks.us-east-04a.coreweaveapis.com/v1beta1/cks/clusters`) covers one zone.
+Use the cluster record’s Kubernetes API server endpoint as the kubeconfig server.
 
 `CTX` is a local kubeconfig context alias, not the cluster's identity. Use the
 actual downloaded alias or a distinct alias you choose for a file you build;
@@ -290,7 +296,7 @@ current-context: $CTX
 users:
 - name: token
   user:
-    token: $CW_API_ACCESS_TOKEN
+    token: ${CW_API_TOKEN:?set CW_API_TOKEN to the selected access token}
 EOF
 chmod 600 "$KCFG"
 bash "$TARGET_CHECK" --current "$KCFG" "$CTX" "$API_SERVER"
@@ -1175,6 +1181,10 @@ kc get ingress -n inference
 ```
 
 **Pass criteria:** Ingress shows the expected hostname and the correct backend service.
+When the cluster has a namesake in another zone, verify that public DNS for this
+hostname resolves to the public address on the verified cluster’s Traefik Service
+before testing the endpoint. If the address belongs to the other cluster, stop and
+resolve the DNS assignment before sending inference requests.
 
 ### 7.5 — Health check
 
@@ -1376,7 +1386,7 @@ name is ambiguous. Metrics and dashboard evidence must identify that same target
 For a global metrics query, validate the available label set or documented
 endpoint scope before aggregating. When names repeat across zones, add a
 confirmed zone or cluster-ID selector, or use a confirmed endpoint scope that
-isolates the target. Do not guess a label name. If you cannot establish that
+isolates the target. For a series that exposes `zone`, add an exact matcher using its observed label value before taking the maximum. Verify the labels on the metric you are querying. If you cannot establish that
 scope, skip the global query and use the verified in-cluster path in Tier 3;
 a non-zero value from a namesake cluster is not proof about this workload.
 

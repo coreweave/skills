@@ -173,6 +173,7 @@ much as one you clicked through for them.
 > [Manage API access tokens](https://docs.coreweave.com/security/authn-authz/manage-api-access-tokens).
 
 - **Terraform >= 1.2** is installed locally. Check with `terraform version`.
+- **curl** and **jq** are available for read-only cluster status checks, or the customer can check status in the Console.
 - They have available **cluster quota**. Use Step 1 to check this.
 
 **The Cloud Console is at `console.coreweave.com`** (not `cloud.coreweave.com`).
@@ -187,7 +188,7 @@ CoreWeave has no quota API or Terraform data source. Quota must be checked via t
 
 Probe for browser access. Probing means checking tool *availability* only — no navigation, no snapshots, no page reads — so it can be quiet. If browser tools are connected, read `references/quota-check.md` and follow it, starting with its Safety rules (announce and get the customer's go-ahead before driving their browser; confirm extracted numbers with them before those numbers drive Step 2). Extract:
 
-- **Cluster quota** — how many clusters are allowed vs. how many exist.
+- **Cluster quota** — how many clusters are allowed and how many exist in each candidate zone.
 - **Node type availability** — which GPU/CPU instance types have quota, and in which zones.
 - **Zone availability** — which zones have capacity for the desired instance types.
 
@@ -198,7 +199,7 @@ Echo the findings to the customer and get their confirmation as described in `re
 Ask the customer to check manually:
 
 > "Before we create the cluster, can you check your quota? Go to **console.coreweave.com**, then **Administration** → **Quotas**. I need to know:
-> 1. How many clusters you're allowed (and how many you already have)
+> 1. How many clusters you're allowed in the target zone (and how many you already have there)
 > 2. Which GPU/CPU instance types you have quota for
 > 3. Which zones those instance types are available in"
 
@@ -210,8 +211,8 @@ Collect these details from the customer. Suggest sensible defaults where noted.
 
 | Field | Required | Default | Notes |
 |-------|----------|---------|-------|
-| **Cluster name** | Yes | — | Max 30 chars. Lowercase letters, numbers, hyphens. Suggest location-first naming like `use04a-prod`. Check for a name conflict in the selected zone; preserve global-name constraints when using a legacy provider|
-| **Zone** | Yes | — | e.g., `US-EAST-04A`. Base this on quota findings from Step 1. |
+| **Cluster name** | Yes | — | Max 30 chars. Lowercase letters, numbers, hyphens. Suggest location-first naming like `use04a-prod`. Check the selected zone for a name conflict. Reuse a name from another zone only when the organization supports zonal naming. If creation returns AlreadyExists, confirm a new name with the customer. |
+| **Zone** | Yes | — | Use the uppercase zone ID from Step 1, for example `US-EAST-04A`. Confirm cluster quota in that zone. |
 | **Kubernetes version** | Yes | `v1.35` | Latest supported. Use this unless they need an older version. |
 | **VPC name** | Yes | `<cluster_name>-vpc` | Derived from cluster name by default. This module always **creates** a VPC — see below if the customer wants an existing one. |
 | **API access** | Yes | Public | Private clusters require contacting CoreWeave support. |
@@ -303,14 +304,13 @@ Only after `PINNED OK`, work from the Terraform directory:
 cd /tmp/claude/cw-ref-arch/terraform
 ```
 
-### Validate the provider for the selected environment
+### Select the cluster zone
 
-For zonal QA/Staging validation, confirm that the provider build and pinned
-reference architecture support the selected zone and endpoint configuration.
-A `zone` tfvar alone does not prove zonal routing. Use only documented provider
-configuration; do not substitute a guessed version, host, or CLI flag. Keep the
-supported global path until the provider's external cutover is confirmed.
-Record the returned cluster ID, zone, and API server endpoint after Phase 1.
+Use the pinned provider configuration. The global CKS management API routes
+creation to the zone in the request. Set the same uppercase zone for the VPC
+and cluster through the reference architecture’s `zone` input. After Phase 1,
+record the cluster ID, zone and Kubernetes API server endpoint from Terraform
+state. Use that endpoint for kubeconfig access. [Create a CKS cluster](https://docs.coreweave.com/products/cks/clusters/create)
 
 ### Write terraform.tfvars
 
@@ -422,10 +422,15 @@ After `terraform apply` completes, the cluster is in **Creating** state. Monitor
 
 ### Polling approach
 
-Run `terraform plan` periodically — it reads the cluster's current status from the API. The cluster status appears in the plan output or can be checked via:
+Read the status from the CKS management API using the ID that Phase 1 returned.
+`terraform output` reads saved state, so polling it alone can repeat an old status.
 
 ```bash
-terraform output cks_status
+set -euo pipefail
+CLUSTER_ID=$(terraform output -raw cks_cluster_id)
+curl -fsS -H "Authorization: Bearer ${TF_VAR_coreweave_api_token:?set the selected token}" \
+  "https://api.coreweave.com/v1beta1/cks/clusters/${CLUSTER_ID:?missing Phase 1 ID}" | \
+  jq -er --arg id "$CLUSTER_ID" '(.cluster // .) | select(.id == $id) | .status'
 ```
 
 Poll every 3–5 minutes. Report status updates to the customer periodically.
@@ -433,7 +438,7 @@ Poll every 3–5 minutes. Report status updates to the customer periodically.
 ### Alternative: Console
 
 The customer can also watch progress at:
-**Console → Compute → Clusters → [cluster name]**
+**Console → Compute → Clusters**. Open the cluster in the selected zone and confirm its ID.
 
 The status transitions: Creating → Running (healthy) or Unhealthy (investigate).
 
@@ -545,7 +550,13 @@ Record the organization, cluster name, zone, returned cluster ID (when
 available), and API server endpoint from the same cluster record in Terraform
 state, the Console, or a supported API response. Names may repeat across zones.
 If a name is ambiguous and the zone is missing, ask for the zone before selecting
-an endpoint. A zone-scoped list is not an inventory of every zone.
+an endpoint. For cross-zone discovery use the [global cluster list](https://docs.coreweave.com/products/cks/reference/cks-api/clusterservice/list-clusters)
+at `https://api.coreweave.com/v1beta1/cks/clusters`. Select by name and zone and
+use the returned ID for subsequent management reads. If a partial list reports
+unreachable zones, retry before concluding a name is unique or absent. A zonal
+management request (for example,
+`https://cks.us-east-04a.coreweaveapis.com/v1beta1/cks/clusters`) covers one zone.
+Use the cluster record’s Kubernetes API server endpoint as the kubeconfig server.
 
 `CTX` is a local kubeconfig context alias, not the cluster's identity. Use the
 actual downloaded alias or a distinct alias you choose for a file you build;
@@ -602,7 +613,7 @@ current-context: $CTX
 users:
 - name: token
   user:
-    token: $CW_API_ACCESS_TOKEN
+    token: ${CW_API_TOKEN:?set CW_API_TOKEN to the selected access token}
 EOF
 chmod 600 "$KCFG"
 bash "$TARGET_CHECK" --current "$KCFG" "$CTX" "$API_SERVER"

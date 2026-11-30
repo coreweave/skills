@@ -33,12 +33,9 @@ Confirm these prerequisites:
 - **Terraform >= 1.2** and **kubectl** are installed locally. Check with
   `terraform version` and `kubectl version --client`.
 - They have available **node-type quota** for the instance types they want.
-- They have a **downloaded kubeconfig** for the target cluster. Node pools are
-  applied through the Terraform **Kubernetes provider**, which reads this same file
-  — so the context selected in it decides which cluster receives the pool. This is
-  the one step an agent cannot do autonomously today: there is no programmatic way
-  to fetch an existing cluster's kubeconfig. If they need one, walk them through the
-  shared atomic below (get the token first — it is embedded in the kubeconfig):
+- They have a **kubeconfig for the target cluster**. The Terraform Kubernetes
+  provider uses the current context in that file. Build it from the managed
+  endpoint and token, or download it from the Console using the procedure below.
 
 {{include:generate-kubeconfig}}
 

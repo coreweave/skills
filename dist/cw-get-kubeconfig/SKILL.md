@@ -56,7 +56,13 @@ Record the organization, cluster name, zone, returned cluster ID (when
 available), and API server endpoint from the same cluster record in Terraform
 state, the Console, or a supported API response. Names may repeat across zones.
 If a name is ambiguous and the zone is missing, ask for the zone before selecting
-an endpoint. A zone-scoped list is not an inventory of every zone.
+an endpoint. For cross-zone discovery use the [global cluster list](https://docs.coreweave.com/products/cks/reference/cks-api/clusterservice/list-clusters)
+at `https://api.coreweave.com/v1beta1/cks/clusters`. Select by name and zone and
+use the returned ID for subsequent management reads. If a partial list reports
+unreachable zones, retry before concluding a name is unique or absent. A zonal
+management request (for example,
+`https://cks.us-east-04a.coreweaveapis.com/v1beta1/cks/clusters`) covers one zone.
+Use the cluster record’s Kubernetes API server endpoint as the kubeconfig server.
 
 `CTX` is a local kubeconfig context alias, not the cluster's identity. Use the
 actual downloaded alias or a distinct alias you choose for a file you build;
@@ -113,7 +119,7 @@ current-context: $CTX
 users:
 - name: token
   user:
-    token: $CW_API_ACCESS_TOKEN
+    token: ${CW_API_TOKEN:?set CW_API_TOKEN to the selected access token}
 EOF
 chmod 600 "$KCFG"
 bash "$TARGET_CHECK" --current "$KCFG" "$CTX" "$API_SERVER"
