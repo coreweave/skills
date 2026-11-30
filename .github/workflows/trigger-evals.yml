@@ -247,7 +247,7 @@ jobs:
     # from an approval-gated environment either, so they would fail here.
     if: github.event_name != 'pull_request'
       || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: cw-static-pub-x64-4c
     # `actions: read` is for the run-approval history the guard step below
     # reads (repos/{repo}/actions/runs/{id}/approvals). `administration` is
     # not a permission GITHUB_TOKEN can request, so if the environments
