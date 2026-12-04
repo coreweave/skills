@@ -738,34 +738,96 @@ terraform apply -target=module.nodepool -auto-approve
 
 ---
 
-## Step 5 — Verify
+## Step 5 — Verify node delivery
 
-Verify through the same kubeconfig Terraform wrote through, not the ambient
-one. Output read via a mismatched or unverifiable context describes the wrong
-cluster and must never be reported as evidence, so bind the check to the proof
-commands in one shell call — a check that passes in one call says nothing about
-a `kubectl` run in the next, because `KUBECONFIG` does not persist between
-agent shell calls.
+A successful Terraform apply confirms that the NodePool resource was accepted.
+Check whether it acquired the requested nodes before reporting completion.
+Repeat this check for each pool you created, using the same kubeconfig as
+Terraform and the verified cluster context in the same shell call:
 
 ```bash
+set -euo pipefail
 CKS_KCFG=$(awk -F'"' '/^[[:space:]]*cks_kubeconfig_path[[:space:]]*=/{print $2}' terraform.tfvars)
-kubectl --kubeconfig "${CKS_KCFG:?cks_kubeconfig_path is not set}" config current-context
-# Must print <existing-cluster-name> exactly. On anything else, or an error,
-# stop here — do not run the proof commands and do not report their output.
-kubectl --kubeconfig "$CKS_KCFG" get nodepools
-kubectl --kubeconfig "$CKS_KCFG" get nodes
+EXPECT="<existing-cluster-name>"
+POOL="<created-pool-name>"
+test "$(kubectl --kubeconfig "${CKS_KCFG:?cks_kubeconfig_path is not set}" config current-context)" = "$EXPECT"
+kubectl --kubeconfig "$CKS_KCFG" --context "$EXPECT" get nodepool "$POOL" -o json
+kubectl --kubeconfig "$CKS_KCFG" --context "$EXPECT" get nodes \
+  -l "compute.coreweave.com/node-pool=$POOL" -o wide
 ```
+
+If the context check or a read fails, report that verification is incomplete.
+Do not use another cluster's output or substitute the Terraform result for
+observed status. Read and explain these fields from the NodePool JSON:
+
+| Field | What it tells the customer |
+|---|---|
+| `spec.targetNodes` | The requested count, which the autoscaler can change. |
+| `status.currentNodes` | Nodes that have joined the cluster for this pool; this count alone does not prove they are `Ready` or schedulable. |
+| `status.queuedNodes` | Nodes requested but waiting to be assigned capacity. |
+| `status.inProgress` | Nodes assigned but still booting or registering. |
+| `status.conditions` | Read `type`, `status`, `reason`, and `message`, especially for `Validated`, `Capacity`, `Quota`, and `AtTarget`. Capacity and quota are conditions, not standalone status fields. Their status is `True`, `False`, or `Unknown`; the table columns show reasons such as `Under` or `NotSet`. |
+
+Use the [Node Pool status guide](https://docs.coreweave.com/products/cks/nodes/nodepool-status)
+to interpret the observation:
+
+- **Delivering:** nodes normally move from queued to in progress to current.
+  Booting a new node can take up to 15 minutes. If delivery is progressing,
+  recheck at 30-second intervals for up to two minutes in this interaction;
+  report the latest counts if it is still pending. This observation window is
+  not a provisioning deadline.
+- **Waiting for capacity:** `QueuedAwaitingCapacity`, `Partial`, or
+  `NoneAvailable` means capacity is limiting delivery. Check the quota
+  condition too. CKS retries as capacity becomes available; do not promise
+  an arrival time or recreate the pool to clear the queue.
+- **Quota blocked:** `NotSet` means no quota is configured; direct the customer
+  to [support](https://docs.coreweave.com/support) to request quota. `Over`
+  means no quota headroom remains for this request; explain that they can
+  reduce the request within quota or request more quota. Report the condition's
+  reason and message. Do not
+  keep waiting as though this were boot time. `Under` alone does not prove
+  the whole target can be delivered: quota can cap a request to the remaining
+  headroom. Investigate a short queue using the guide's quota guidance.
+- **Configuration rejected or status unavailable:** explain `Validated`
+  failures from their reason and message. Treat missing counts or conditions,
+  status `Unknown`, or reason `InternalError` as unverified; retry the check
+  rather than inferring invalid configuration, exhausted quota, or success.
+  For unexplained shortfalls, read
+  `kubectl describe nodepool "$POOL"` with the same explicit kubeconfig and
+  context to inspect conditions and events.
+- **At target:** a fully delivered pool has `CURRENT` equal to `TARGET`, with
+  `QUEUED` and `INPROGRESS` at zero and healthy validation, capacity, and quota
+  conditions. Verify the matching Nodes' `Ready` status and schedulability
+  separately before claiming usable compute. An intentional target of zero
+  is valid; do not require a node or call it ready compute.
+
+Finish with a concise status report:
+
+- Name the pool and give the observed target/current/queued/in-progress counts.
+- State the relevant condition types, statuses, and reasons, and explain their
+  messages for this case.
+- Briefly explain the normal queued → in progress → current progression and
+  where the observed counts place this pool. Full delivery means current equals
+  target with queued and in-progress at zero.
+- Report observed Node readiness and schedulability separately from delivery,
+  give the next action, and link the
+  [Node Pool status guide](https://docs.coreweave.com/products/cks/nodes/nodepool-status).
+
+Distinguish resource creation, node delivery, and usable compute; counts alone
+do not establish readiness. If delivery is still pending, say so and give the
+same scoped command to recheck. Do not declare success from apply alone.
 
 Remind the customer:
 
 - **Do NOT install the NVIDIA GPU Operator** — CoreWeave manages it on CKS. Manual
   installation causes conflicts and breakage.
-- Node pools may take a few minutes to provision nodes after creation.
+- Node creation is asynchronous; use the observed status above to explain
+  progress and blockers.
 
 ### (Optional) Confirm the new nodes are actually doing work
 
-The checks above confirm the node pool and nodes **exist and are `Ready`**.
-This optional step goes one step further and proves the GPUs are actually
+Once the checks above confirm the pool's nodes are `Ready` and schedulable,
+this optional step goes one step further and checks whether the GPUs are actually
 being **utilized** by a workload — useful when the customer has (or is about
 to run) a workload on the new pool and wants confirmation the hardware is
 live. Skip it if they only wanted the capacity added. Nodes with no workload
@@ -1082,7 +1144,8 @@ node pool never provisions nodes. Cross-reference against quota from Step 1.
 ## References
 
 - `references/nodepool-reference.md` — Node pool variables, single-pool and
-  multi-pool (`nodepools` map) example tfvars, and verification commands.
+  multi-pool (`nodepools` map) example tfvars, and verification guidance.
+- [Node Pool status](https://docs.coreweave.com/products/cks/nodes/nodepool-status) — Counts, conditions, events, and capacity or quota diagnosis.
 - [Reference architecture repo](https://github.com/coreweave/reference-architecture)
 - [CoreWeave Terraform provider](https://registry.terraform.io/providers/coreweave/coreweave/latest/docs)
 - [CKS documentation](https://docs.coreweave.com/products/cks/clusters/introduction)
