@@ -801,21 +801,8 @@ to interpret the observation:
   separately before claiming usable compute. An intentional target of zero
   is valid; do not require a node or call it ready compute.
 
-Finish with a concise status report:
-
-- Name the pool and give the observed target/current/queued/in-progress counts.
-- State the relevant condition types, statuses, and reasons, and explain their
-  messages for this case.
-- Briefly explain the normal queued → in progress → current progression and
-  where the observed counts place this pool. Full delivery means current equals
-  target with queued and in-progress at zero.
-- Report observed Node readiness and schedulability separately from delivery,
-  give the next action, and link the
-  [Node Pool status guide](https://docs.coreweave.com/products/cks/nodes/nodepool-status).
-
-Distinguish resource creation, node delivery, and usable compute; counts alone
-do not establish readiness. If delivery is still pending, say so and give the
-same scoped command to recheck. Do not declare success from apply alone.
+After verification, use **Report the result** below, including when delivery
+is complete or blocked. Do not declare success from apply alone.
 
 Remind the customer:
 
@@ -1114,6 +1101,39 @@ measure it. Report the proof points you *could* confirm (pod/node status),
 mark GPU utilization `?`, and point the customer at the Grafana dashboards
 above or [CoreWeave observability docs](https://docs.coreweave.com/observability/managed-grafana/access)
 so they can confirm visually.
+
+---
+
+## Report the result
+
+Start the final response with this status block for each created pool. Fill in
+every line from this run's observations; unavailable counts or readiness stay
+unverified. Keep the delivery sequence and full-delivery definition in the
+customer-facing response even when the pool is already delivered or blocked.
+
+> **Pool:** `<pool>` on `<cluster>` — <creation and delivery outcome>.
+>
+> **Counts:** target <n>; queued <n>; in progress <n>; current <n>.
+>
+> **Delivery:** Nodes normally move from queued (awaiting capacity) → in progress
+> (booting or registering) → current (joined). Full delivery means current equals
+> target, with queued and in progress both zero. <Explain where this pool's
+> observed counts place it in that progression.>
+>
+> **Conditions:** Capacity <observed status/reason and message meaning, or not
+> reported>; Quota <observed status/reason and message meaning, or not reported>.
+> <Explain any relevant validation or target condition and the actual blocker.>
+>
+> **Readiness:** <Separate evidence that matching Nodes are Ready and schedulable,
+> or that no Nodes exist or readiness remains unverified.>
+>
+> **Next:** <Action for the observed state; include the scoped recheck command if
+> pending or unverified>. [Node Pool status guide](https://docs.coreweave.com/products/cks/nodes/nodepool-status).
+
+Use the returned JSON for condition statuses: a missing condition is **not
+reported**, not an observed `Unknown` status. Creation, delivery, and usable
+compute are separate facts; counts alone do not establish readiness. Keep any
+setup recap and relevant operational reminders after this block.
 
 ---
 
