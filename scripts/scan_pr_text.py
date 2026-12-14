@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Scan a PR's text surfaces, applying gate-vs-alarm semantics.
 
 WHY THIS IS A SCRIPT AND NOT SHELL

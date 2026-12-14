@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Self-test battery for evals/check_eval_hygiene.py.
 
 WHY THIS EXISTS
@@ -301,10 +300,12 @@ def annotation_mode():
 def run_scanner(corpus: Path, allowlist: Path) -> tuple[int, list[str]]:
     """Run main() as CI does (annotation mode) and return (rc, lines)."""
     buf = io.StringIO()
-    with annotation_mode():
-        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
-            rc = hygiene.main([str(corpus), "--allowlist", str(allowlist),
-                               "--strict"])
+    with (
+        annotation_mode(),
+        contextlib.redirect_stdout(buf),
+        contextlib.redirect_stderr(io.StringIO()),
+    ):
+        rc = hygiene.main([str(corpus), "--allowlist", str(allowlist), "--strict"])
     return rc, [ln for ln in buf.getvalue().splitlines() if ln.startswith("::error")]
 
 
@@ -429,9 +430,12 @@ def verify_warn_vs_block(tmp: Path) -> None:
         argv = [str(p) for p in paths] + ["--allowlist", str(allowlist)]
         if strict:
             argv.append("--strict")
-        with annotation_mode():
-            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
-                rc = hygiene.main(argv)
+        with (
+            annotation_mode(),
+            contextlib.redirect_stdout(buf),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            rc = hygiene.main(argv)
         return rc, buf.getvalue()
 
     pii = write(root / "pii" / "notes.md",
@@ -483,7 +487,7 @@ def verify_comment_poster() -> None:
     poster = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(poster)
 
-    patch = "\n".join([
+    lines = [
         "@@ -1,3 +1,4 @@",   # new file starts at line 1
         " context one",       # 1
         "-removed line",      # LEFT only, consumes no new-file number
@@ -492,8 +496,8 @@ def verify_comment_poster() -> None:
         "@@ -20,2 +30,2 @@",  # jump
         " far context",       # 30
         "+far added",         # 31
-    ])
-    got = poster.lines_from_patch(patch)
+    ]
+    got = poster.lines_from_patch("\n".join(lines))
     check("patch maps to the right new-file lines", got == {1, 2, 3, 30, 31},
           f"got {sorted(got)}")
     check("a removed line is never commentable", 4 not in got, f"got {sorted(got)}")
@@ -555,9 +559,12 @@ def verify_pr_text_gate_vs_alarm(tmp: Path) -> None:
             argv += [f"--{name.replace('_', '-')}",
                      str(write(root / f"{name}.txt", text))]
         buf = io.StringIO()
-        with annotation_mode():
-            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
-                rc = prtext.main(argv)
+        with (
+            annotation_mode(),
+            contextlib.redirect_stdout(buf),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            rc = prtext.main(argv)
         return rc, buf.getvalue()
 
     rc, out = run(body=clean, comments=clean)

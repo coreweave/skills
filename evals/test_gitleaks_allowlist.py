@@ -74,41 +74,41 @@ _AWS_DOC = "AKI" + "AIOSFODNN7EXAMPLE"
 
 MUST_NOT_EXEMPT = [
     # a GitHub PAT sitting in the very field the allowlist covers
-    '          "key": "%s",' % _PAT,
+    f'          "key": "{_PAT}",',
     # the all-lowercase PAT: satisfies the retired shape, so this line is the
     # blind spot itself and fails against any config that reinstates a shape
-    '          "key": "%s",' % _LC_PAT,
+    f'          "key": "{_LC_PAT}",',
     # the same rubric identifier upper-cased: shape exempts, not field name
     '          "key": "A100_IB_CONSTRAINT_EXPLAINED",',  # gitleaks:allow -- fixture: this IS the false positive under test
     # an assignment smuggled into the value
-    '          "key": "%s",' % _ASSIGN,
+    f'          "key": "{_ASSIGN}",',
     # base64 and hex payloads
-    '          "key": "%s",' % _B64,
-    '          "key": "%s",' % _HEX,
+    f'          "key": "{_B64}",',
+    f'          "key": "{_HEX}",',
     # a private key header
-    '          "key": "%s",' % _PEM,
+    f'          "key": "{_PEM}",',
     # provider-prefixed keys
-    '          "key": "%s",' % _ANT,
-    '          "key": "%s",' % _AWS,
+    f'          "key": "{_ANT}",',
+    f'          "key": "{_AWS}",',
     # a credential on a neighbouring field of the same object
-    '          "desc": "token %s here",' % _PAT,
+    f'          "desc": "token {_PAT} here",',
     # the field name alone must not buy an exemption for the whole line
-    '          "key": "a100_ib", "secret": "%s"' % _HEX,
+    f'          "key": "a100_ib", "secret": "{_HEX}"',
     # acting_key is exempt by LITERAL, never by shape: a different
     # uppercase-alphanumeric value in the same field is what a real leak
     # looks like, and must stay visible.
-    '            "acting_key": "%s"' % _AWS,
-    '            "acting_key": "%s"' % _AWS_DOC,
-    '            "acting_key": "%s"' % _MOCK_KEY2,
-    '            "acting_key": "%sextra"' % _MOCK_KEY,
+    f'            "acting_key": "{_AWS}"',
+    f'            "acting_key": "{_AWS_DOC}"',
+    f'            "acting_key": "{_MOCK_KEY2}"',
+    f'            "acting_key": "{_MOCK_KEY}extra"',
     # and the field name must not buy the rest of the line either
-    '            "acting_key": "%s", "secret": "%s"' % (_MOCK_KEY, _HEX),
+    f'            "acting_key": "{_MOCK_KEY}", "secret": "{_HEX}"',
 ]
 
 # The one mock acting_key fixture, in the shape the seeds actually write it.
 EXEMPT_ACTING_KEY = [
-    '            "acting_key": "%s"' % _MOCK_KEY,
-    '            "acting_key": "%s",' % _MOCK_KEY,
+    f'            "acting_key": "{_MOCK_KEY}"',
+    f'            "acting_key": "{_MOCK_KEY}",',
 ]
 
 EVAL_GLOBS = ("skills/*/evals/evals.json", "evals/standalone/*.evals.json")

@@ -86,7 +86,7 @@ def guard_findings(tmp_path, monkeypatch, content: str) -> list[str]:
 def bash_parses(snippet: str) -> bool:
     """True if bash can parse the snippet at all (`bash -n`, no execution)."""
     return subprocess.run(
-        ["bash", "-n"], input=snippet, text=True, capture_output=True
+        ["bash", "-n"], input=snippet, text=True, check=False, capture_output=True
     ).returncode == 0
 
 
@@ -179,7 +179,7 @@ def test_colonless_guard_is_covered(tmp_path, monkeypatch):
 ])
 def test_command_substitution_in_message_is_flagged(tmp_path, monkeypatch, message):
     """A guard that runs a command when it fires is the opposite of fail-closed."""
-    line = 'echo "${KCFG:?%s}"' % message
+    line = f'echo "${{KCFG:?{message}}}"'
     assert bash_parses(line)  # parses -- which is exactly why a human misses it
     findings = guard_findings(tmp_path, monkeypatch, line + "\n")
     assert len(findings) == 1

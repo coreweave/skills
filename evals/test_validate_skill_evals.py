@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Negative tests for evals/validate_skill_evals.py (APPSEC-3967).
 
 Every rule in the validator exists to catch a specific way an eval seed
@@ -459,9 +458,9 @@ class DocumentTest(unittest.TestCase):
     def test_duplicate_json_keys_rejected(self):
         # A merge-conflict artifact: json keeps only the last "cases", so
         # half the suite would vanish with the file still parsing.
-        body = ('{"schema_version": 1, "skill": "%s", '
+        body = (f'{{"schema_version": 1, "skill": "{SKILL}", '
                 '"harness": {"repo": "r", "runner": "x"}, '
-                '"cases": [], "cases": []}' % SKILL)
+                '"cases": [], "cases": []}')
         found = self.doc_errors(body)
         self.assertTrue(any("duplicate JSON key" in e for e in found), found)
 

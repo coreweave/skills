@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Deterministic PII/secret hygiene scanner for the eval corpora (APPSEC-3971).
 
 evals/README.md mandates that everything committed here is sanitized —
@@ -67,12 +66,14 @@ from __future__ import annotations
 
 import argparse
 import codecs
+import itertools
 import json
 import os
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator, NamedTuple
+from typing import NamedTuple
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
@@ -638,7 +639,7 @@ def _name_candidates(rel: str) -> Iterator[str]:
     yield rel
     for segment in _PATH_SEPARATOR.split(rel):
         chunks = segment.split("-")
-        for first, second in zip(chunks, chunks[1:]):
+        for first, second in itertools.pairwise(chunks):
             pair = f"{first}-{second}"
             if pair != segment:
                 yield pair
@@ -976,8 +977,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if total:
         warned = total - blocking
-        summary = [f"\neval hygiene: {total} finding(s) across "
-                   f"{len(targets)} scanned file(s)."]
+        summary = [(f"\neval hygiene: {total} finding(s) across "
+                   f"{len(targets)} scanned file(s).")]
         if blocking:
             summary.append(
                 f"  {blocking} BLOCKING (credential-shaped — these shapes do "
