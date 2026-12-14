@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Build the CoreWeave Claude skills library.
 
 Renders the hand-edited skill sources into the generated `dist/` artifacts
@@ -565,7 +566,7 @@ def render_skill_body(body_md: str, snippet_index: dict[str, str],
         )
         try:
             snippet_text = env.from_string(snippet_index[name]).render(**params)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — re-raise as a clean build error
             raise BuildError(f"rendering snippet '{name}': {exc}") from exc
         rendered = rendered.replace("{{include:" + name + "}}", snippet_text)
 
@@ -674,7 +675,7 @@ def _validate_include_params(snippet: str, snippet_body: str,
     env = _jinja_env()
     try:
         referenced = meta.find_undeclared_variables(env.parse(snippet_body))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — re-raise as a clean build error
         raise BuildError(f"{where}: parsing snippet '{snippet}': {exc}") from exc
 
     orphans = sorted(
@@ -1025,7 +1026,7 @@ def emit_standalone_skills(
         )
         try:
             body = env.from_string(snippet_index[snippet]).render(**params)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             raise BuildError(f"standalone '{key}': rendering '{snippet}': {exc}") from exc
         if not body.endswith("\n"):
             body += "\n"
