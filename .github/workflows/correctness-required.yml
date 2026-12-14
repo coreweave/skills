@@ -95,7 +95,7 @@ jobs:
         env:
           # Inputs reach the script through env vars, never through ${{ }}
           # interpolation inside a run block.
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
           ALLOWED_STATUS_CREATORS: ${{ vars.CORRECTNESS_STATUS_CREATORS }}
           # The HEAD sha, not github.sha: on a pull_request github.sha is the
           # merge commit, while the status is posted onto the head — the commit

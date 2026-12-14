@@ -37,9 +37,6 @@ jobs:
   release-please:
     name: Maintain the release PR
     runs-on: cw-static-pub-x64-4c
-    permissions:
-      contents: write # create tags
-      pull-requests: write # open and update the release PR
     steps:
       # A GitHub App token is REQUIRED here, not a nicety. GitHub does not fire
       # pull_request workflows for PRs opened by GITHUB_TOKEN — it is a
@@ -70,6 +67,8 @@ jobs:
           private-key: ${{ secrets.CW_RELEASE_HELPER_APP_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
 
       - name: Maintain release PRs and cut tags
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5

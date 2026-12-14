@@ -27,7 +27,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: pin-review-${{ github.event.pull_request.number }}
@@ -35,12 +34,16 @@ concurrency:
 
 jobs:
   summarize:
+    permissions:
+      contents: read
+      pull-requests: write
     runs-on: cw-static-pub-x64-4c
 
     steps:
       - name: Check out repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           # Need the base commit too, to see what the pin moved FROM.
           fetch-depth: 0
 
@@ -76,7 +79,7 @@ jobs:
       - name: Comment on the PR
         # Sticky: edit the existing comment rather than adding one per push, so
         # a PR that gets rebased a few times does not accumulate stale reviews.
-        if: steps.summarize.outputs.changed == 'true'
+        if: steps.summarize.outputs.changed == 'true' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}

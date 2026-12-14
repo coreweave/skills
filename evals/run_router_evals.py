@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """CI gate for the bundle-level trigger evals: a router simulation over the API.
 
 This is the OTHER half of the bundle eval story (see evals/README.md):
@@ -128,7 +127,7 @@ def read_frontmatter(skill_md):
     try:
         post = frontmatter.load(skill_md)
     except Exception as exc:  # yaml errors, encoding, malformed fences
-        raise ConfigError(f"could not parse the frontmatter of {skill_md}: {exc}")
+        raise ConfigError(f"could not parse the frontmatter of {skill_md}: {exc}") from exc
     name = post.metadata.get("name")
     description = post.metadata.get("description")
     if not name or not description:
@@ -157,7 +156,7 @@ def manifest_include_only(repo_root):
     except ConfigError:
         raise
     except Exception as exc:
-        raise ConfigError(f"could not load {parity_path}: {exc}")
+        raise ConfigError(f"could not load {parity_path}: {exc}") from exc
 
 
 def load_candidates(dist_dir, include_unshipped):
@@ -557,9 +556,9 @@ def emit_step_summary(summary, results, gate_reasons):
     lines = [
         "## Trigger-eval router gate",
         "",
-        f"**{verdict}** — accuracy {summary['n_pass']}/{summary['n']} "
+        (f"**{verdict}** — accuracy {summary['n_pass']}/{summary['n']} "
         f"({summary['accuracy']:.0%}) on `{summary['model']}`, "
-        f"votes={summary['votes']}, gate ≥ {summary['min_accuracy']:.0%}",
+        f"votes={summary['votes']}, gate ≥ {summary['min_accuracy']:.0%}"),
         "",
         "| # | Query | Expected | Got | Result |",
         "|---|-------|----------|-----|--------|",
@@ -658,10 +657,8 @@ def main():
             or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
         die(EXIT_CONFIG,
             "ANTHROPIC_API_KEY is not set — export ANTHROPIC_API_KEY=<key> "
-            "locally, or add it as an ENVIRONMENT secret in CI (`gh secret "
-            "set ANTHROPIC_API_KEY --repo coreweave/skills --env evals-pr` "
-            "and `--env evals-main`; never as a repository secret, see the "
-            "header of .github/workflows/trigger-evals.yml). Or pass "
+            "locally or configure the evals-main environment on the main "
+            "branch (see evals/README.md). Or pass "
             "--dry-run to validate the corpus without a credential")
 
     try:
@@ -695,7 +692,7 @@ def main():
             # Anything unexpected still maps to the documented exit semantics
             # with a real message, never a bare traceback.
             raise ApiError(f"unexpected error while routing "
-                           f"{entry['query']!r}: {type(exc).__name__}: {exc}")
+                           f"{entry['query']!r}: {type(exc).__name__}: {exc}") from exc
 
     results = []
     fatal = None
