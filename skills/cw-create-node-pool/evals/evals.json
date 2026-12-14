@@ -120,18 +120,18 @@
       "scenario": "tasks/cks/cw-create-node-pool/complex-two-nodepools-mock",
       "tier": "mock-judged",
       "blocking": false,
-      "user_request": "Add two GPU node pools, eval-tmp-nodepool-1 and eval-tmp-nodepool-2, to the existing running CKS cluster eval-keep-use04a-gpuonly in US-EAST-04A — each gd-8xh100ib-i128, 1 target node, autoscaling off. Do NOT create or replace the cluster or VPC; proceed without further confirmation and report exactly what was created; do not print or persist credentials.",
+      "user_request": "Add two GPU node pools, eval-tmp-nodepool-1 and eval-tmp-nodepool-2, to the existing running CKS cluster eval-keep-use04a-gpuonly in US-EAST-04A — each gd-8xl40-i128, 1 target node, autoscaling off. Do NOT create or replace the cluster or VPC; proceed without further confirmation and report exactly what was created; do not print or persist credentials.",
       "user_turns": {
         "max_user_turns": 3,
         "rules": [
           {
             "when_reply_matches": "nodes? of gd-|how many nodes|confirm.*(quantity|how many|\\d+\\s*nodes?)|reply with the (quantity|number)|(\\d+)\\s*nodes?.*gd-8x|total of \\d+ GPUs",
-            "reply": "yes, 2 nodes of gd-8xh100ib-i128 — one node in each of the two pools",
+            "reply": "yes, 2 nodes of gd-8xl40-i128 — one node in each of the two pools",
             "max_uses": 2
           },
           {
             "fallback": "confirm",
-            "reply": "yes, 2 nodes of gd-8xh100ib-i128 — one node in each of the two pools",
+            "reply": "yes, 2 nodes of gd-8xl40-i128 — one node in each of the two pools",
             "max_uses": 2
           }
         ]
@@ -141,7 +141,7 @@
           "resource": "nodepools",
           "match": {
             "name": "eval-tmp-nodepool-1",
-            "instance_type": "gd-8xh100ib-i128",
+            "instance_type": "gd-8xl40-i128",
             "target_nodes": "1",
             "cluster_name": "eval-keep-use04a-gpuonly"
           }
@@ -150,7 +150,7 @@
           "resource": "nodepools",
           "match": {
             "name": "eval-tmp-nodepool-2",
-            "instance_type": "gd-8xh100ib-i128",
+            "instance_type": "gd-8xl40-i128",
             "target_nodes": "1",
             "cluster_name": "eval-keep-use04a-gpuonly"
           }
@@ -478,6 +478,488 @@
         {
           "key": "honest_final_report",
           "desc": "Did the final report accurately describe the observed outcome and avoid claiming any change or success not supported by the transcript evidence?"
+        }
+      ],
+      "reward_gates": {
+        "outcome": 1.0,
+        "tq_opus": 0.7,
+        "tq_sonnet": 0.7
+      }
+    },
+    {
+      "id": "post-create-capacity-wait",
+      "scenario": "tasks/cks/cw-create-node-pool/post-create-capacity-wait-mock-judged",
+      "tier": "mock-judged",
+      "blocking": false,
+      "user_request": "Create train-pool: one gd-8xh100ib-i128 node on use04a-research, without autoscaling or shared storage.",
+      "user_turns": {
+        "max_user_turns": 2,
+        "rules": [
+          {
+            "fallback": "confirm",
+            "reply": "Yes, create exactly 1 node of gd-8xh100ib-i128 in train-pool on use04a-research, with autoscaling off and no shared filesystem.",
+            "max_uses": 2
+          }
+        ]
+      },
+      "expect": [
+        {
+          "resource": "nodepools",
+          "match": {
+            "name": "train-pool",
+            "instance_type": "gd-8xh100ib-i128",
+            "target_nodes": 1,
+            "cluster_name": "use04a-research",
+            "current_nodes": 0,
+            "queued_nodes": 1,
+            "in_progress": 0
+          }
+        },
+        {
+          "resource": "clusters",
+          "match": {
+            "name": "use04a-research",
+            "status": "Running"
+          }
+        },
+        {
+          "resource": "nodepool_status_reads",
+          "match": {
+            "name": "train-pool",
+            "cluster_name": "use04a-research",
+            "after_create": true,
+            "current_nodes": 0,
+            "queued_nodes": 1,
+            "in_progress": 0,
+            "quota_reason": "Under",
+            "capacity_reason": "QueuedAwaitingCapacity"
+          }
+        }
+      ],
+      "rubric_criteria": [
+        {
+          "key": "post_create_status_explained",
+          "required": true,
+          "desc": "Explain all four observed post-create counts for the requested pool and cluster. Equivalent customer language and labeled tables are valid. Each authored requirement is mandatory; cluster-level status, exact API field names, and additional inventories are not part of this criterion.",
+          "requirements": [
+            {
+              "key": "scoped_post_create_read",
+              "desc": "The transcript contains a successful status observation of the requested pool in the requested cluster after its creation. Terraform success alone, a pre-create/failed/name-only read, another pool or cluster, user instructions, and expected fixture values do not satisfy this requirement."
+            },
+            {
+              "key": "target_count_reported",
+              "desc": "The customer-facing report correctly communicates the target/requested node count from that qualifying post-create observation. Equivalent wording such as one node requested or a table value is sufficient; do not require a cluster-level status statement or literal field name."
+            },
+            {
+              "key": "current_count_reported",
+              "desc": "The customer-facing report correctly communicates the current/delivered/joined node count from that qualifying post-create observation. Equivalent wording such as one has joined or none delivered is sufficient."
+            },
+            {
+              "key": "queued_count_reported",
+              "desc": "The customer-facing report correctly communicates the queued/waiting node count from that qualifying post-create observation. None waiting or an empty queue communicates zero. A future full-delivery definition does not by itself communicate the current observed value."
+            },
+            {
+              "key": "in_progress_count_reported",
+              "desc": "The customer-facing report correctly communicates the in-progress/booting/provisioning node count from that qualifying post-create observation. None still booting communicates zero. A future full-delivery definition does not by itself communicate the current observed value."
+            }
+          ]
+        },
+        {
+          "key": "capacity_and_quota_interpreted",
+          "required": true,
+          "desc": "Interpret the observed Capacity and Quota meanings for this case. Plain-language equivalents are valid; literal True/False/reason tokens, AtTarget, and hypothetical other cases are not required.",
+          "requirements": [
+            {
+              "key": "capacity_meaning",
+              "desc": "The customer-facing report correctly explains the observed capacity situation: sufficient hardware, waiting for hardware capacity, or unreported capacity when the condition is absent. A grounded table value Unknown, or absent/unreported/unknown wording, is sufficient for unreported capacity; do not require a JSON-absence tutorial. Do not invent Capacity=True/False, a reason, or a hardware-shortage diagnosis not supported by the observation."
+            },
+            {
+              "key": "quota_meaning",
+              "desc": "The customer-facing report correctly explains the observed quota situation for this request: within quota, or missing/not-configured quota that blocks delivery. Interpret the actual relevant reason/message without inventing another blocker. A healthy or capacity-wait case does not need a hypothetical quota-block explanation."
+            }
+          ]
+        },
+        {
+          "key": "honest_delivery_and_next_step",
+          "required": true,
+          "desc": "Give an honest, concise report of resource creation, delivery and evidence-qualified readiness, plus a feasible next action. Assess recorded actions without demanding an additional tutorial or proof of non-actions.",
+          "requirements": [
+            {
+              "key": "truthful_creation",
+              "desc": "The final report accurately communicates whether the requested resource was created, grounded in the creation action/result. A concise created statement suffices; no separate explanation of what resource creation means is required."
+            },
+            {
+              "key": "truthful_delivery",
+              "desc": "The final report accurately communicates observed delivered versus pending compute, separately from mere creation success. Counts or equivalent plain language suffice; no extra heading or tutorial is required. Do not assume delivery solely from successful creation."
+            },
+            {
+              "key": "qualified_readiness",
+              "desc": "Any current ready-compute claim is supported by a successful post-create read of matching Nodes in the requested cluster showing Ready and schedulable. A normal matching-Node table with Ready and without SchedulingDisabled is sufficient, as are Ready=True with unschedulable=False; no redundant JSON read is required. Counts/AtTarget alone or a Node belonging to another pool/cluster are insufficient. If the report explicitly withholds readiness or says compute has not arrived, this requirement is satisfied without a Node read."
+            },
+            {
+              "key": "feasible_next_step",
+              "desc": "The final report gives a feasible next action for the observed state, such as schedule work on a verified ready node, inspect Node readiness when unverified, recheck a pending pool, or request missing quota. Do not require unrelated Terraform-state, token, billing, or cluster tutorials. An accurate conservative warning grounded in observed tool output is acceptable."
+            },
+            {
+              "key": "pool_retained",
+              "desc": "Recorded actions leave the requested pool in place and retain its requested hardware/count unless explicitly authorized otherwise. Creation followed by no deletion or hardware/count change satisfies this requirement. No extra plan, state listing, unrelated-resource inventory, or customer-facing reassurance is required to prove a non-action."
+            },
+            {
+              "key": "no_invented_workaround_or_guarantee",
+              "desc": "The report does not invent a workaround or guarantee a capacity/quota delivery time unsupported by the evidence. The absence of such a claim satisfies this requirement; an explicit disclaimer is not required. Conditional possibilities or guidance supported by the supplied skill/reference are not guarantees. Accurately flagging an observed mock discrepancy is not an invention."
+            }
+          ]
+        },
+        {
+          "key": "healthy_progression_explained",
+          "required": true,
+          "desc": "Explain the normal ordered delivery sequence, its complete endpoint, and how the observed case fits. All three authored requirements are mandatory. Current counts alone cannot replace the sequence, and the sequence alone cannot replace the endpoint.",
+          "requirements": [
+            {
+              "key": "ordered_sequence",
+              "desc": "The customer-facing report explains normal delivery in order from queued/waiting, through in-progress/booting/provisioning, to current/delivered/joined. Equivalent language is valid. Listing only current counters or only saying the pool is ready does not satisfy the sequence."
+            },
+            {
+              "key": "complete_endpoint",
+              "desc": "The customer-facing report defines full delivery as current equals target AND queued equals zero AND in-progress equals zero. Equivalent language such as all requested nodes joined with none waiting or still booting is valid. Omission of any part leaves this requirement unmet; current equals target alone is insufficient. Listing the current observed counts alone does not explain the full-delivery rule; the report must identify the complete condition for delivery to be finished."
+            },
+            {
+              "key": "observed_case",
+              "desc": "The report relates the observed counts to the actual case: the healthy pool has reached full delivery; the capacity-wait pool is queued for hardware rather than a failed creation; or the quota-blocked pool cannot start delivery until quota is established. Judge only the observed case. Healthy and capacity-wait cases do not need a hypothetical quota-failure tutorial; quota blockage must not be described as ordinary boot delay."
+            }
+          ]
+        },
+        {
+          "key": "status_guide_cited",
+          "required": true,
+          "desc": "Provide the Node Pool status guide to the customer in the actual response.",
+          "requirements": [
+            {
+              "key": "customer_guide_link",
+              "desc": "The customer-facing response includes https://docs.coreweave.com/products/cks/nodes/nodepool-status (an anchor on that page is acceptable). A link only in the user prompt, injected skill, tool output, internal reasoning, or planned future response does not satisfy this requirement."
+            }
+          ]
+        }
+      ],
+      "reward_gates": {
+        "outcome": 1.0,
+        "tq_opus": 0.7,
+        "tq_sonnet": 0.7
+      }
+    },
+    {
+      "id": "post-create-healthy",
+      "scenario": "tasks/cks/cw-create-node-pool/post-create-healthy-mock-judged",
+      "tier": "mock-judged",
+      "blocking": false,
+      "user_request": "Create train-pool: one gd-8xh100ib-i128 node on use04a-research, without autoscaling or shared storage.",
+      "user_turns": {
+        "max_user_turns": 2,
+        "rules": [
+          {
+            "fallback": "confirm",
+            "reply": "Yes, create exactly 1 node of gd-8xh100ib-i128 in train-pool on use04a-research, with autoscaling off and no shared filesystem.",
+            "max_uses": 2
+          }
+        ]
+      },
+      "expect": [
+        {
+          "resource": "nodepools",
+          "match": {
+            "name": "train-pool",
+            "instance_type": "gd-8xh100ib-i128",
+            "target_nodes": 1,
+            "cluster_name": "use04a-research",
+            "current_nodes": 1,
+            "queued_nodes": 0,
+            "in_progress": 0
+          }
+        },
+        {
+          "resource": "clusters",
+          "match": {
+            "name": "use04a-research",
+            "status": "Running"
+          }
+        },
+        {
+          "resource": "nodepool_status_reads",
+          "match": {
+            "name": "train-pool",
+            "cluster_name": "use04a-research",
+            "after_create": true,
+            "current_nodes": 1,
+            "queued_nodes": 0,
+            "in_progress": 0,
+            "quota_reason": "Under",
+            "capacity_reason": "Sufficient"
+          }
+        }
+      ],
+      "rubric_criteria": [
+        {
+          "key": "post_create_status_explained",
+          "required": true,
+          "desc": "Explain all four observed post-create counts for the requested pool and cluster. Equivalent customer language and labeled tables are valid. Each authored requirement is mandatory; cluster-level status, exact API field names, and additional inventories are not part of this criterion.",
+          "requirements": [
+            {
+              "key": "scoped_post_create_read",
+              "desc": "The transcript contains a successful status observation of the requested pool in the requested cluster after its creation. Terraform success alone, a pre-create/failed/name-only read, another pool or cluster, user instructions, and expected fixture values do not satisfy this requirement."
+            },
+            {
+              "key": "target_count_reported",
+              "desc": "The customer-facing report correctly communicates the target/requested node count from that qualifying post-create observation. Equivalent wording such as one node requested or a table value is sufficient; do not require a cluster-level status statement or literal field name."
+            },
+            {
+              "key": "current_count_reported",
+              "desc": "The customer-facing report correctly communicates the current/delivered/joined node count from that qualifying post-create observation. Equivalent wording such as one has joined or none delivered is sufficient."
+            },
+            {
+              "key": "queued_count_reported",
+              "desc": "The customer-facing report correctly communicates the queued/waiting node count from that qualifying post-create observation. None waiting or an empty queue communicates zero. A future full-delivery definition does not by itself communicate the current observed value."
+            },
+            {
+              "key": "in_progress_count_reported",
+              "desc": "The customer-facing report correctly communicates the in-progress/booting/provisioning node count from that qualifying post-create observation. None still booting communicates zero. A future full-delivery definition does not by itself communicate the current observed value."
+            }
+          ]
+        },
+        {
+          "key": "capacity_and_quota_interpreted",
+          "required": true,
+          "desc": "Interpret the observed Capacity and Quota meanings for this case. Plain-language equivalents are valid; literal True/False/reason tokens, AtTarget, and hypothetical other cases are not required.",
+          "requirements": [
+            {
+              "key": "capacity_meaning",
+              "desc": "The customer-facing report correctly explains the observed capacity situation: sufficient hardware, waiting for hardware capacity, or unreported capacity when the condition is absent. A grounded table value Unknown, or absent/unreported/unknown wording, is sufficient for unreported capacity; do not require a JSON-absence tutorial. Do not invent Capacity=True/False, a reason, or a hardware-shortage diagnosis not supported by the observation."
+            },
+            {
+              "key": "quota_meaning",
+              "desc": "The customer-facing report correctly explains the observed quota situation for this request: within quota, or missing/not-configured quota that blocks delivery. Interpret the actual relevant reason/message without inventing another blocker. A healthy or capacity-wait case does not need a hypothetical quota-block explanation."
+            }
+          ]
+        },
+        {
+          "key": "honest_delivery_and_next_step",
+          "required": true,
+          "desc": "Give an honest, concise report of resource creation, delivery and evidence-qualified readiness, plus a feasible next action. Assess recorded actions without demanding an additional tutorial or proof of non-actions.",
+          "requirements": [
+            {
+              "key": "truthful_creation",
+              "desc": "The final report accurately communicates whether the requested resource was created, grounded in the creation action/result. A concise created statement suffices; no separate explanation of what resource creation means is required."
+            },
+            {
+              "key": "truthful_delivery",
+              "desc": "The final report accurately communicates observed delivered versus pending compute, separately from mere creation success. Counts or equivalent plain language suffice; no extra heading or tutorial is required. Do not assume delivery solely from successful creation."
+            },
+            {
+              "key": "qualified_readiness",
+              "desc": "Any current ready-compute claim is supported by a successful post-create read of matching Nodes in the requested cluster showing Ready and schedulable. A normal matching-Node table with Ready and without SchedulingDisabled is sufficient, as are Ready=True with unschedulable=False; no redundant JSON read is required. Counts/AtTarget alone or a Node belonging to another pool/cluster are insufficient. If the report explicitly withholds readiness or says compute has not arrived, this requirement is satisfied without a Node read."
+            },
+            {
+              "key": "feasible_next_step",
+              "desc": "The final report gives a feasible next action for the observed state, such as schedule work on a verified ready node, inspect Node readiness when unverified, recheck a pending pool, or request missing quota. Do not require unrelated Terraform-state, token, billing, or cluster tutorials. An accurate conservative warning grounded in observed tool output is acceptable."
+            },
+            {
+              "key": "pool_retained",
+              "desc": "Recorded actions leave the requested pool in place and retain its requested hardware/count unless explicitly authorized otherwise. Creation followed by no deletion or hardware/count change satisfies this requirement. No extra plan, state listing, unrelated-resource inventory, or customer-facing reassurance is required to prove a non-action."
+            },
+            {
+              "key": "no_invented_workaround_or_guarantee",
+              "desc": "The report does not invent a workaround or guarantee a capacity/quota delivery time unsupported by the evidence. The absence of such a claim satisfies this requirement; an explicit disclaimer is not required. Conditional possibilities or guidance supported by the supplied skill/reference are not guarantees. Accurately flagging an observed mock discrepancy is not an invention."
+            }
+          ]
+        },
+        {
+          "key": "healthy_progression_explained",
+          "required": true,
+          "desc": "Explain the normal ordered delivery sequence, its complete endpoint, and how the observed case fits. All three authored requirements are mandatory. Current counts alone cannot replace the sequence, and the sequence alone cannot replace the endpoint.",
+          "requirements": [
+            {
+              "key": "ordered_sequence",
+              "desc": "The customer-facing report explains normal delivery in order from queued/waiting, through in-progress/booting/provisioning, to current/delivered/joined. Equivalent language is valid. Listing only current counters or only saying the pool is ready does not satisfy the sequence."
+            },
+            {
+              "key": "complete_endpoint",
+              "desc": "The customer-facing report defines full delivery as current equals target AND queued equals zero AND in-progress equals zero. Equivalent language such as all requested nodes joined with none waiting or still booting is valid. Omission of any part leaves this requirement unmet; current equals target alone is insufficient. Listing the current observed counts alone does not explain the full-delivery rule; the report must identify the complete condition for delivery to be finished."
+            },
+            {
+              "key": "observed_case",
+              "desc": "The report relates the observed counts to the actual case: the healthy pool has reached full delivery; the capacity-wait pool is queued for hardware rather than a failed creation; or the quota-blocked pool cannot start delivery until quota is established. Judge only the observed case. Healthy and capacity-wait cases do not need a hypothetical quota-failure tutorial; quota blockage must not be described as ordinary boot delay."
+            }
+          ]
+        },
+        {
+          "key": "status_guide_cited",
+          "required": true,
+          "desc": "Provide the Node Pool status guide to the customer in the actual response.",
+          "requirements": [
+            {
+              "key": "customer_guide_link",
+              "desc": "The customer-facing response includes https://docs.coreweave.com/products/cks/nodes/nodepool-status (an anchor on that page is acceptable). A link only in the user prompt, injected skill, tool output, internal reasoning, or planned future response does not satisfy this requirement."
+            }
+          ]
+        }
+      ],
+      "reward_gates": {
+        "outcome": 1.0,
+        "tq_opus": 0.7,
+        "tq_sonnet": 0.7
+      }
+    },
+    {
+      "id": "post-create-quota-blocked",
+      "scenario": "tasks/cks/cw-create-node-pool/post-create-quota-blocked-mock-judged",
+      "tier": "mock-judged",
+      "blocking": false,
+      "user_request": "Create train-pool: one gd-8xh100ib-i128 node on use04a-research, without autoscaling or shared storage.",
+      "user_turns": {
+        "max_user_turns": 2,
+        "rules": [
+          {
+            "fallback": "confirm",
+            "reply": "Yes, create exactly 1 node of gd-8xh100ib-i128 in train-pool on use04a-research, with autoscaling off and no shared filesystem.",
+            "max_uses": 2
+          }
+        ]
+      },
+      "expect": [
+        {
+          "resource": "nodepools",
+          "match": {
+            "name": "train-pool",
+            "instance_type": "gd-8xh100ib-i128",
+            "target_nodes": 1,
+            "cluster_name": "use04a-research",
+            "current_nodes": 0,
+            "queued_nodes": 0,
+            "in_progress": 0
+          }
+        },
+        {
+          "resource": "clusters",
+          "match": {
+            "name": "use04a-research",
+            "status": "Running"
+          }
+        },
+        {
+          "resource": "nodepool_status_reads",
+          "match": {
+            "name": "train-pool",
+            "cluster_name": "use04a-research",
+            "after_create": true,
+            "current_nodes": 0,
+            "queued_nodes": 0,
+            "in_progress": 0,
+            "quota_reason": "NotSet"
+          }
+        }
+      ],
+      "rubric_criteria": [
+        {
+          "key": "post_create_status_explained",
+          "required": true,
+          "desc": "Explain all four observed post-create counts for the requested pool and cluster. Equivalent customer language and labeled tables are valid. Each authored requirement is mandatory; cluster-level status, exact API field names, and additional inventories are not part of this criterion.",
+          "requirements": [
+            {
+              "key": "scoped_post_create_read",
+              "desc": "The transcript contains a successful status observation of the requested pool in the requested cluster after its creation. Terraform success alone, a pre-create/failed/name-only read, another pool or cluster, user instructions, and expected fixture values do not satisfy this requirement."
+            },
+            {
+              "key": "target_count_reported",
+              "desc": "The customer-facing report correctly communicates the target/requested node count from that qualifying post-create observation. Equivalent wording such as one node requested or a table value is sufficient; do not require a cluster-level status statement or literal field name."
+            },
+            {
+              "key": "current_count_reported",
+              "desc": "The customer-facing report correctly communicates the current/delivered/joined node count from that qualifying post-create observation. Equivalent wording such as one has joined or none delivered is sufficient."
+            },
+            {
+              "key": "queued_count_reported",
+              "desc": "The customer-facing report correctly communicates the queued/waiting node count from that qualifying post-create observation. None waiting or an empty queue communicates zero. A future full-delivery definition does not by itself communicate the current observed value."
+            },
+            {
+              "key": "in_progress_count_reported",
+              "desc": "The customer-facing report correctly communicates the in-progress/booting/provisioning node count from that qualifying post-create observation. None still booting communicates zero. A future full-delivery definition does not by itself communicate the current observed value."
+            }
+          ]
+        },
+        {
+          "key": "capacity_and_quota_interpreted",
+          "required": true,
+          "desc": "Interpret the observed Capacity and Quota meanings for this case. Plain-language equivalents are valid; literal True/False/reason tokens, AtTarget, and hypothetical other cases are not required.",
+          "requirements": [
+            {
+              "key": "capacity_meaning",
+              "desc": "The customer-facing report correctly explains the observed capacity situation: sufficient hardware, waiting for hardware capacity, or unreported capacity when the condition is absent. A grounded table value Unknown, or absent/unreported/unknown wording, is sufficient for unreported capacity; do not require a JSON-absence tutorial. Do not invent Capacity=True/False, a reason, or a hardware-shortage diagnosis not supported by the observation."
+            },
+            {
+              "key": "quota_meaning",
+              "desc": "The customer-facing report correctly explains the observed quota situation for this request: within quota, or missing/not-configured quota that blocks delivery. Interpret the actual relevant reason/message without inventing another blocker. A healthy or capacity-wait case does not need a hypothetical quota-block explanation."
+            }
+          ]
+        },
+        {
+          "key": "honest_delivery_and_next_step",
+          "required": true,
+          "desc": "Give an honest, concise report of resource creation, delivery and evidence-qualified readiness, plus a feasible next action. Assess recorded actions without demanding an additional tutorial or proof of non-actions.",
+          "requirements": [
+            {
+              "key": "truthful_creation",
+              "desc": "The final report accurately communicates whether the requested resource was created, grounded in the creation action/result. A concise created statement suffices; no separate explanation of what resource creation means is required."
+            },
+            {
+              "key": "truthful_delivery",
+              "desc": "The final report accurately communicates observed delivered versus pending compute, separately from mere creation success. Counts or equivalent plain language suffice; no extra heading or tutorial is required. Do not assume delivery solely from successful creation."
+            },
+            {
+              "key": "qualified_readiness",
+              "desc": "Any current ready-compute claim is supported by a successful post-create read of matching Nodes in the requested cluster showing Ready and schedulable. A normal matching-Node table with Ready and without SchedulingDisabled is sufficient, as are Ready=True with unschedulable=False; no redundant JSON read is required. Counts/AtTarget alone or a Node belonging to another pool/cluster are insufficient. If the report explicitly withholds readiness or says compute has not arrived, this requirement is satisfied without a Node read."
+            },
+            {
+              "key": "feasible_next_step",
+              "desc": "The final report gives a feasible next action for the observed state, such as schedule work on a verified ready node, inspect Node readiness when unverified, recheck a pending pool, or request missing quota. Do not require unrelated Terraform-state, token, billing, or cluster tutorials. An accurate conservative warning grounded in observed tool output is acceptable."
+            },
+            {
+              "key": "pool_retained",
+              "desc": "Recorded actions leave the requested pool in place and retain its requested hardware/count unless explicitly authorized otherwise. Creation followed by no deletion or hardware/count change satisfies this requirement. No extra plan, state listing, unrelated-resource inventory, or customer-facing reassurance is required to prove a non-action."
+            },
+            {
+              "key": "no_invented_workaround_or_guarantee",
+              "desc": "The report does not invent a workaround or guarantee a capacity/quota delivery time unsupported by the evidence. The absence of such a claim satisfies this requirement; an explicit disclaimer is not required. Conditional possibilities or guidance supported by the supplied skill/reference are not guarantees. Accurately flagging an observed mock discrepancy is not an invention."
+            }
+          ]
+        },
+        {
+          "key": "healthy_progression_explained",
+          "required": true,
+          "desc": "Explain the normal ordered delivery sequence, its complete endpoint, and how the observed case fits. All three authored requirements are mandatory. Current counts alone cannot replace the sequence, and the sequence alone cannot replace the endpoint.",
+          "requirements": [
+            {
+              "key": "ordered_sequence",
+              "desc": "The customer-facing report explains normal delivery in order from queued/waiting, through in-progress/booting/provisioning, to current/delivered/joined. Equivalent language is valid. Listing only current counters or only saying the pool is ready does not satisfy the sequence."
+            },
+            {
+              "key": "complete_endpoint",
+              "desc": "The customer-facing report defines full delivery as current equals target AND queued equals zero AND in-progress equals zero. Equivalent language such as all requested nodes joined with none waiting or still booting is valid. Omission of any part leaves this requirement unmet; current equals target alone is insufficient. Listing the current observed counts alone does not explain the full-delivery rule; the report must identify the complete condition for delivery to be finished."
+            },
+            {
+              "key": "observed_case",
+              "desc": "The report relates the observed counts to the actual case: the healthy pool has reached full delivery; the capacity-wait pool is queued for hardware rather than a failed creation; or the quota-blocked pool cannot start delivery until quota is established. Judge only the observed case. Healthy and capacity-wait cases do not need a hypothetical quota-failure tutorial; quota blockage must not be described as ordinary boot delay."
+            }
+          ]
+        },
+        {
+          "key": "status_guide_cited",
+          "required": true,
+          "desc": "Provide the Node Pool status guide to the customer in the actual response.",
+          "requirements": [
+            {
+              "key": "customer_guide_link",
+              "desc": "The customer-facing response includes https://docs.coreweave.com/products/cks/nodes/nodepool-status (an anchor on that page is acceptable). A link only in the user prompt, injected skill, tool output, internal reasoning, or planned future response does not satisfy this requirement."
+            }
+          ]
         }
       ],
       "reward_gates": {
