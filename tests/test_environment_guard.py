@@ -19,6 +19,11 @@ POLICY = {
 }
 
 
+def test_environment_guard_token_permissions():
+    permissions = JOB.get("permissions", CONFIG["permissions"])
+    assert permissions == {"contents": "read", "actions": "read"}
+
+
 def test_only_main_can_reach_the_model_step():
     assert set(CONFIG["on"]) == {"push", "schedule"}
     assert CONFIG["on"]["push"]["branches"] == ["main"]

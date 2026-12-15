@@ -24,7 +24,7 @@ on:
 
 permissions:
   contents: read
-  deployments: read
+  actions: read  # Read the evals-main environment policy before checkout.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
