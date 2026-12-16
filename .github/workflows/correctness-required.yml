@@ -61,7 +61,7 @@ jobs:
   # Job id IS the check name. `require-correctness` is what goes in the
   # ruleset; renaming this job strands that entry and silently stops enforcing.
   require-correctness:
-    runs-on: ubuntu-latest
+    runs-on: cw-static-pub-x64-4c
     timeout-minutes: 10
 
     steps:
@@ -95,7 +95,7 @@ jobs:
         env:
           # Inputs reach the script through env vars, never through ${{ }}
           # interpolation inside a run block.
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
           ALLOWED_STATUS_CREATORS: ${{ vars.CORRECTNESS_STATUS_CREATORS }}
           # The HEAD sha, not github.sha: on a pull_request github.sha is the
           # merge commit, while the status is posted onto the head — the commit

@@ -92,7 +92,7 @@ concurrency:
 jobs:
   hygiene-scan:
     name: Repo PII/secret hygiene scan
-    runs-on: ubuntu-latest
+    runs-on: cw-static-pub-x64-4c
     permissions:
       contents: read
       # To post each finding as a review thread. See the "review threads"
@@ -101,6 +101,8 @@ jobs:
     steps:
       - name: Check out repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
@@ -191,10 +193,12 @@ jobs:
 
   gitleaks:
     name: gitleaks (credentials, blocking)
-    runs-on: ubuntu-latest
+    runs-on: cw-static-pub-x64-4c
     steps:
       - name: Check out repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Run gitleaks over the whole repo
         # --no-git: scan the checked-out FILES. History is scanned by the
@@ -210,11 +214,12 @@ jobs:
 
   gitleaks-history:
     name: gitleaks (history, blocking)
-    runs-on: ubuntu-latest
+    runs-on: cw-static-pub-x64-4c
     steps:
       - name: Check out repo with full history
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           # The whole point of this job. Without it the checkout is shallow
           # and `gitleaks git` scans one commit, reporting clean forever.
           fetch-depth: 0

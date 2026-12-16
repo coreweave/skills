@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Validate per-skill correctness eval seeds (APPSEC-3967).
 
 Checks every

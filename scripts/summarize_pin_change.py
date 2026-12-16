@@ -105,7 +105,7 @@ CHART_SIGNALS = [
 
 
 def sh(*args: str) -> str:
-    return subprocess.run(args, capture_output=True, text=True,
+    return subprocess.run(args, check=False, capture_output=True, text=True,
                           cwd=REPO_ROOT).stdout
 
 
@@ -157,9 +157,9 @@ def report_ref_arch(old: str, new: str) -> str:
 
     cmp = api(f"https://api.github.com/repos/{REF_ARCH_REPO}/compare/{old}...{new}")
     if not cmp:
-        out += ["", "> Could not reach the GitHub API to summarize this range "
+        out += ["", ("> Could not reach the GitHub API to summarize this range "
                     "(no token, rate limit, or private repo). Open the compare "
-                    "link above and review it by hand."]
+                    "link above and review it by hand.")]
         return "\n".join(out)
 
     commits = cmp.get("commits") or []
@@ -205,8 +205,8 @@ def report_ref_arch(old: str, new: str) -> str:
 
     elsewhere = scan(other_patch, TERRAFORM_SIGNALS)
     if elsewhere:
-        out += ["", "<details><summary>Also matched elsewhere in the repo "
-                    "(not fetched by any skill — informational)</summary>", ""]
+        out += ["", ("<details><summary>Also matched elsewhere in the repo "
+                    "(not fetched by any skill — informational)</summary>"), ""]
         out += [f"- {h}" for h in elsewhere]
         out += ["", "</details>"]
     return "\n".join(out)
@@ -283,8 +283,8 @@ def report_chart(name: str, old: str, new: str) -> str:
     sa, sb = subchart_lines(a) if a else [], subchart_lines(b)
     if sb:
         if set(sa) != set(sb):
-            out += ["- **vendored sub-chart changed** — this is what actually moves "
-                    "under the customer:"]
+            out += [("- **vendored sub-chart changed** — this is what actually moves "
+                    "under the customer:")]
             for line in sorted(set(sb) - set(sa)):
                 out.append(f"  - now `{line}`")
             for line in sorted(set(sa) - set(sb)):
@@ -294,10 +294,10 @@ def report_chart(name: str, old: str, new: str) -> str:
 
     ta, tb = (chart_templates(a) if a else {}), chart_templates(b)
     if not tb:
-        out += ["", "> Could not download the chart archive to diff its templates. "
+        out += ["", ("> Could not download the chart archive to diff its templates. "
                     "The index data above still applies; diff the templates by hand "
                     f"with `helm pull coreweave/{name} --version {new}` if the "
-                    "sub-chart moved."]
+                    "sub-chart moved.")]
         return "\n".join(out)
     if ta:
         added = sorted(set(tb) - set(ta))
@@ -403,8 +403,8 @@ def main() -> int:
         return 0
 
     parts = ["## Pin change review", "",
-             "One or more pinned dependencies moved in this PR. The mechanical "
-             "half of the review is below; the judgment half is at the end.", ""]
+             ("One or more pinned dependencies moved in this PR. The mechanical "
+             "half of the review is below; the judgment half is at the end."), ""]
     for kind, name, old, new in moved:
         if kind == "ref-arch":
             parts.append(report_ref_arch(old, new))

@@ -141,7 +141,7 @@ fidelities, and only one of them can gate CI:
 | Mechanism | One `messages.create` API call per query: the model is shown each shipped skill's `name` + `description` (from `dist/*/SKILL.md` — the same evidence the production router sees) and must pick one skill or `none` via a strict forced tool call | One headless `claude -p` session per run: the real product, real plugins, real competing tools |
 | Needs | `ANTHROPIC_API_KEY` and `pip install -e ".[evals]"` | A Claude Code login with the plugins installed |
 | Measures | Top-1 routing on `expected_skill` | Routing **and** `expected_chain`, tool competition, MCP attractors |
-| Where | CI (`.github/workflows/trigger-evals.yml`) and locally | Local/manual only |
+| Where | PR preflight, main-branch CI and local runs | Local/manual only |
 
 #### CI gate: `run_router_evals.py`
 
@@ -212,126 +212,44 @@ skills such as `cw-get-kubeconfig` are excluded because the production
 router never sees them (the same reasoning as the no-broader-skill rule
 below); `--include-unshipped` adds them back for experiments.
 
-##### How CI runs it, and why a maintainer has to click Approve
+##### How CI evaluates routing
 
-> **Status, 2026-08-25.** The approval gate described below is **not yet
-> live**: `evals-pr` exists but has `protection_rules: []`, `evals-main` does
-> not exist, and `ANTHROPIC_API_KEY` is not set on either — so today the gate
-> job fails on the missing key, and the first step of that job also refuses
-> to run until the protection is real. The maintainer setup steps below are
-> what turns this from a description into a control.
+[PR preflight](../.github/workflows/trigger-evals.yml) runs on every pull
+request. The `changes` job checks the full diff for changes to skills,
+generated files, packaging, evals, dependencies and workflow inputs.
+For relevant changes, `preflight` runs `python evals/run_router_evals.py --dry-run`
+without a model credential. This applies to both forks and same-repository
+branches.
 
-`.github/workflows/trigger-evals.yml` reports on every PR. A credential-free
-`changes` job checks the full PR diff for skill sources, packaging, `dist/`,
-eval code and data, dependencies, and the workflow itself. Unrelated PRs skip
-the eval jobs and pass the aggregate check. Relevant pushes to `main` and
-nightly runs also run evals; nightly runs use `--votes 3`.
+The `require-trigger-evals` check always reports a result. It accepts a
+successful preflight for relevant changes or a skipped preflight for unrelated
+changes. Failed change detection, missing outputs, cancellations and unexpected
+skips fail the check. After verifying a live run, add `require-trigger-evals`
+to the `Security CI` ruleset on `main`. Requiring the individual preflight
+job would miss failures in change detection.
 
-The credential-free preflight and API eval remain separate because a
-`pull_request` run executes the PR's own code. A PR can rewrite the runner,
-workflow, or build backend. Scoping the API key to one step does not make
-that code trusted; environment approval is still required.
+[Model evaluation](../.github/workflows/trigger-evals-main.yml) runs after
+relevant pushes to `main` and nightly. The router validates the corpus and
+packaging before calling the model. Pushes use one vote per query. Nightly
+runs use three. Review the `trigger-eval-results` artifact for accuracy,
+failed required cases and any aborted run. A model failure is a post-merge
+signal. Investigate the failing queries against the merged change.
 
-| Job | Secret? | When | What it tells you |
-| --- | --- | --- | --- |
-| `changes` | none | every run | Whether the PR changes trigger-eval inputs; push/nightly runs always evaluate |
-| `preflight` | none | relevant changes, including forks | `--dry-run`: packaging parity, corpus shape, label validity |
-| `trigger-evals` | environment secret | after preflight passes, except fork PRs | The API accuracy gate |
-| `require-trigger-evals` | none | after all dependencies, even on failure | Passes unrelated changes or requires both eval jobs to succeed |
+##### Configure the model environment
 
-The key is an **environment** secret, never a repository secret (a repository
-secret is readable by any same-repo PR job and would defeat all of this):
-
-- `pull_request` runs use the **`evals-pr`** environment, which **must** have
-  required reviewers. The run then parks as "Waiting" until a maintainer
-  approves it. Approving means *"I read this diff and I am willing to let it
-  hold the key"* — so read `evals/`, `.github/workflows/`, and
-  `pyproject.toml` before you click. A force-push cancels a pending run, so
-  you are never asked to approve a diff that has already been replaced.
-- `push` to `main` and the nightly `schedule` use **`evals-main`**, whose
-  deployment-branch policy must allow only the `main` ref, and which has no
-  reviewers so the nightly sweep runs unattended.
-- A PR that deletes the `environment:` key gets no environment secret at all
-  and exits 2.
-
-### Naming an environment is not the same as protecting one
-
-**Read this before you set the secret.** Referencing an environment that does
-not exist does not fail the job — GitHub **creates** it, with no reviewers and
-no branch policy, and hands over any secret scoped to it. That is what
-happened here: `evals-pr` was auto-created, unprotected, by this workflow's
-own first run, and that run went from queued straight to executing with no
-approval wait. Check the current state before trusting the gate:
+1. In **Settings > Environments**, restrict `evals-main` to the single
+   deployment branch `main`. Verify the policy before adding credentials.
+2. Store `ANTHROPIC_API_KEY` only in `evals-main`. Remove the old key from
+   `evals-pr` and retire that environment once pending PR runs are cleared.
+   Keep the key out of repository secrets.
+3. Verify that the command below returns only the branch `main`. The job
+   checks the event, ref and selected-branch policy before checkout and
+   stops if it cannot verify the environment.
 
 ```bash
-gh api repos/coreweave/skills/environments/evals-pr \
-  --jq '{protection_rules, deployment_branch_policy, can_admins_bypass}'
+gh api repos/coreweave/skills/environments/evals-main/deployment-branch-policies \
+  --jq '.branch_policies[] | [.type, .name]'
 ```
-
-Two consequences for the setup, both of which the workflow header spells out
-in order:
-
-- **`evals-pr` already exists**, so its setup step is *verify and add
-  protection*, not *create*. Add required reviewers, and tick **"Prevent
-  self-review"** — without it the required reviewer can approve the run for
-  their own pull request, and "a maintainer approves the diff" collapses into
-  "the author approves their own diff". Also consider clearing **"Allow
-  administrators to bypass configured protection rules"**
-  (`can_admins_bypass`), which otherwise lets an admin author skip the wait on
-  their own PR.
-- **`evals-main` does not exist yet.** So the claim that GitHub refuses a
-  `pull_request` run that names `evals-main` only becomes true *after* you
-  create it with a `main`-only deployment-branch policy. Until then, such a PR
-  gets a freshly auto-created, unprotected `evals-main` instead.
-
-Because "named" and "protected" are that far apart, the **first step of the
-`trigger-evals` job refuses to continue unless it can prove the protection is
-real**: it reads the environment's `protection_rules` and, on a
-`pull_request`, the run's own approval history, and fails the job when the
-rules are empty, when self-review is permitted, when no approval is recorded
-for the environment this event is supposed to use, or when the only approver
-is the PR author. Anything it cannot read counts as unverified, which counts
-as unprotected. So a maintainer who sets the secret before adding the rules
-gets a red job naming the exact setting to add, instead of a gate that looks
-fine and gates nothing.
-
-Be clear about that step's limits: it is a tripwire for **maintainer
-misconfiguration**, not a defence against a malicious PR. The workflow file is
-part of the PR's diff, so a PR can delete the step in the same commit that
-steals the key. Only the environment's own required-reviewers rule stops that,
-because GitHub enforces it before any step runs.
-
-One-time maintainer setup (in this order — nothing is exposed until the last
-step) is written out in the workflow's header comment: add required reviewers
-and "Prevent self-review" to the existing `evals-pr`, create `evals-main`
-restricted to `main`, then
-`gh secret set ANTHROPIC_API_KEY --repo coreweave/skills --env evals-pr` and
-again with `--env evals-main`. Until then the gate job **fails loudly** with
-that instruction — a missing secret must never look like a passing eval.
-
-### Make `require-trigger-evals` the required status check
-
-After merging this workflow and observing its first run, add
-**`require-trigger-evals`** to the `Security CI` ruleset's required checks on
-`main`. This is the aggregate job's exact check name. The PR trigger has no
-path filter, so unrelated changes also report a result.
-
-The aggregate runs with `always()` and requires successful change detection.
-For relevant changes, both `preflight` and `trigger-evals` must succeed.
-Failures, cancellations, missing outputs, and unexpected skips fail the
-aggregate. In particular, a failed preflight followed by a skipped API eval
-cannot pass it. Require the aggregate rather than the two individual jobs.
-
-Relevant PRs still need approval for the `evals-pr` environment before the
-API job can run. Fork PRs cannot access its secret: preflight runs, the API
-job skips, and the aggregate fails. A maintainer must move those changes to a
-reviewed same-repo branch to obtain a successful API eval before merging.
-Unrelated fork PRs pass without secrets or environment approval.
-
-The results JSON is uploaded as the
-`trigger-eval-results` artifact, including for a run that aborted before its
-first result (the file then carries `aborted` and an empty `results`, which is
-the evidence you want when the sweep died).
 
 #### Local session harness: `run_trigger_evals.py`
 

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Tests for evals/sync_skill_evals.py (APPSEC-3967).
 
 The sync is what makes the seeds trustworthy, so its own derivations get
@@ -125,11 +124,13 @@ class SyncTest(unittest.TestCase):
 
     def run_sync(self, *argv: str) -> int:
         out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            with mock.patch("sys.argv", ["sync", "--harness",
-                                         str(self.harness.root),
-                                         "--ref", "master", *argv]):
-                code = s.main()
+        args = ["sync", "--harness", str(self.harness.root), "--ref", "master", *argv]
+        with (
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+            mock.patch("sys.argv", args),
+        ):
+            code = s.main()
         self.output = out.getvalue() + err.getvalue()
         return code
 

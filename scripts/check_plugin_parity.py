@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Verify that what the evals test is what `/plugin install` installs.
 
 WHY THIS EXISTS

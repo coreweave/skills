@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Require a green `skills-evals/correctness` status before a skill change merges.
 
 APPSEC-3967 / TM-008. The eval harness lives in coreweave/skills-evals and cannot
@@ -154,10 +153,10 @@ def latest_status(payload, context: str = STATUS_CONTEXT):
 def check_status(payload, allowed_creators, sha: str) -> list[str]:
     """Problems with the correctness status on this SHA. Empty means satisfied."""
     if not allowed_creators:
-        return ["no allowed status creators configured — refusing to accept any "
+        return [("no allowed status creators configured — refusing to accept any "
                 "status. Set the CORRECTNESS_STATUS_CREATORS repository variable "
                 "to the login(s) that coreweave/skills-evals posts as; an empty "
-                "allowlist would let anyone with write access forge a pass."]
+                "allowlist would let anyone with write access forge a pass.")]
 
     status = latest_status(payload)
     if status is None:
@@ -208,11 +207,10 @@ def fetch_statuses(repo: str, sha: str, token: str):
         with urllib.request.urlopen(req, timeout=30) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        detail = ""
         try:
             detail = exc.read().decode("utf-8", "replace")[:300]
-        except Exception:  # noqa: BLE001 - reporting must not mask the HTTP error
-            pass
+        except (OSError, ValueError):
+            detail = "Could not read the error response."
         raise RuntimeError(
             f"GitHub returned {exc.code} listing statuses for {sha}. "
             "The job needs `statuses: read`. " + detail) from exc
@@ -257,7 +255,7 @@ def fetch_changed_paths(repo: str, pr_number: str, token: str) -> tuple[list[str
                 TimeoutError, json.JSONDecodeError) as exc:
             raise RuntimeError(f"could not list files for PR #{pr_number}: {exc}") from exc
         if not isinstance(batch, list):
-            raise RuntimeError(f"unexpected files payload for PR #{pr_number}")
+            raise TypeError(f"unexpected files payload for PR #{pr_number}")
         paths.extend(f.get("filename", "") for f in batch if isinstance(f, dict))
         if len(batch) < 100:
             return paths, False
@@ -293,7 +291,7 @@ def main(argv=None) -> int:
             return 1
         try:
             paths, truncated = fetch_changed_paths(args.repo, args.pr_number, token)
-        except RuntimeError as exc:
+        except (RuntimeError, TypeError) as exc:
             annotate("error", str(exc))
             return 1
 
