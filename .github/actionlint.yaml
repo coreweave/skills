@@ -1,0 +1,3 @@
+# Organization runner labels recognized by actionlint.
+self-hosted-runner:
+  labels: [cw-static-pub-x64-4c, cw-static-pub-arm-4c]

@@ -53,11 +53,13 @@ permissions:
 
 jobs:
   validate-skill-evals:
-    runs-on: ubuntu-latest
+    runs-on: cw-static-pub-x64-4c
 
     steps:
       - name: Check out repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       # Runs first: the tier-dependent rules (rubric required for judged
       # tiers, outcome/tq_* gates, reply-rule shape) are what stop a

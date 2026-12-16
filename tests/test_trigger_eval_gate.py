@@ -1,8 +1,8 @@
 """Execute the workflow's actual detector and aggregate scripts without secrets."""
 import itertools
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 import pytest
 import yaml
@@ -15,34 +15,30 @@ DETECT = JOBS['changes']['steps'][1]['run']
 AGGREGATE = JOBS['require-trigger-evals']['steps'][0]['run']
 
 
-def test_workflow_always_reports_and_preserves_environment_gate():
-    assert CONFIG['on']['pull_request'] in ('', {})
+def test_pr_workflow_always_reports_without_model_credentials():
+    assert CONFIG['on'] == {'pull_request': ''}
+    assert set(JOBS) == {'changes', 'preflight', 'require-trigger-evals'}
     gate = JOBS['require-trigger-evals']
     assert gate['if'] == '${{ always() }}'
-    assert set(gate['needs']) == {'changes', 'preflight', 'trigger-evals'}
+    assert set(gate['needs']) == {'changes', 'preflight'}
     assert JOBS['preflight']['needs'] == 'changes'
     assert JOBS['preflight']['if'] == "needs.changes.outputs.relevant == 'true'"
-    assert JOBS['trigger-evals']['needs'] == 'preflight'
-    assert JOBS['trigger-evals']['environment']['name'] == (
-        "${{ github.event_name == 'pull_request' && 'evals-pr' || 'evals-main' }}"
-    )
-    assert 'head.repo.full_name == github.repository' in JOBS['trigger-evals']['if']
+    assert '--dry-run' in JOBS['preflight']['steps'][-1]['run']
 
 
 RESULTS = ('success', 'failure', 'cancelled', 'skipped')
 
 
-@pytest.mark.parametrize('changes,relevant,preflight,evals', [
-    *itertools.product(RESULTS, ('true', 'false', ''), RESULTS, RESULTS),
-])
-def test_aggregate_fails_closed(changes, relevant, preflight, evals):
+@pytest.mark.parametrize('changes,relevant,preflight', list(itertools.product(
+    RESULTS, ('true', 'false', ''), RESULTS,
+)))
+def test_aggregate_fails_closed(changes, relevant, preflight):
     result = subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', AGGREGATE],
                             env={**os.environ, 'CHANGES_RESULT': changes,
-                                 'RELEVANT': relevant, 'PREFLIGHT_RESULT': preflight,
-                                 'EVAL_RESULT': evals}, capture_output=True, text=True)
+                                 'RELEVANT': relevant, 'PREFLIGHT_RESULT': preflight},
+                            check=False, capture_output=True, text=True)
     expected = changes == 'success' and (
-        (relevant, preflight, evals) == ('false', 'skipped', 'skipped') or
-        (relevant, preflight, evals) == ('true', 'success', 'success')
+        (relevant, preflight) in {('false', 'skipped'), ('true', 'success')}
     )
     assert (result.returncode == 0) == expected, result.stdout + result.stderr
 
@@ -64,13 +60,13 @@ def repo(tmp_path):
     return tmp_path
 
 
-def detect(repo, base, head, event='pull_request'):
+def detect(repo, base, head):
     output = repo / 'output'
     output.unlink(missing_ok=True)
     result = subprocess.run(['bash', '-e', '-o', 'pipefail', '-c', DETECT], cwd=repo,
                             env={**os.environ, 'BASE_SHA': base, 'HEAD_SHA': head,
-                                 'GITHUB_EVENT_NAME': event, 'GITHUB_OUTPUT': str(output)},
-                            capture_output=True, text=True)
+                                 'GITHUB_OUTPUT': str(output)},
+                            check=False, capture_output=True, text=True)
     return result, output.read_text() if output.exists() else ''
 
 
@@ -81,6 +77,8 @@ def detect(repo, base, head, event='pull_request'):
     ('evals/corpus.jsonl', True), ('standalone-skills.yaml', True),
     ('pyproject.toml', True), ('.github/workflows/trigger-evals.yml', True),
     ('scripts/check_plugin_parity.py', True), ('tests/test_trigger_eval_gate.py', True),
+    ('.github/workflows/trigger-evals-main.yml', True),
+    ('tests/test_environment_guard.py', True),
     ('evals/odd\nname.jsonl', True),
 ])
 def test_relevance(repo, path, relevant):
@@ -125,10 +123,3 @@ def test_invalid_diff_does_not_report_unrelated(repo):
     result, output = detect(repo, 'missing-ref', 'HEAD')
     assert result.returncode != 0
     assert output == ''
-
-
-@pytest.mark.parametrize('event', ['push', 'schedule'])
-def test_non_pr_runs_always_require_evals(repo, event):
-    result, output = detect(repo, '', '', event)
-    assert result.returncode == 0, result.stderr
-    assert output == 'relevant=true\n'

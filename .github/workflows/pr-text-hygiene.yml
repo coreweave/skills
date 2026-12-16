@@ -48,6 +48,8 @@ on:
     # `edited` is the one that matters: a body is most often fixed up
     # after opening, and without it the check would never re-run.
     types: [opened, edited, reopened, synchronize]
+  # Only the trusted scanner reads comment text. Never run the PR head
+  # with this trigger or interpolate comment text into a shell command.
   issue_comment:
     types: [created, edited]
   pull_request_review:
@@ -89,10 +91,15 @@ jobs:
     # issue_comment fires for plain issues too, which have no PR text to
     # scan. Skip those rather than failing to resolve a PR number.
     if: github.event_name != 'issue_comment' || github.event.issue.pull_request
-    runs-on: ubuntu-latest
+    runs-on: cw-static-pub-x64-4c
     steps:
       - name: Check out repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          # Use the base commit for PR events and the default branch commit
+          # for issue comments. Treat PR text as data throughout.
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
