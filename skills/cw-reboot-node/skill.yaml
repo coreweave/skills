@@ -1,0 +1,27 @@
+frontmatter:
+  name: cw-reboot-node
+  description: >-
+    Request and monitor a standard reboot of an identified CoreWeave CKS node,
+    or cancel an identifiable pending safe reboot. Use when a customer says
+    "reboot this CKS node", "safely restart the node", "reboot the node
+    immediately", "check my node reboot", or "cancel the pending reboot".
+    Ask which reboot mode they want unless they already chose one. Does not
+    restart Pods, apply staged Node Pool configuration, or manually reboot a
+    node merely because a GPU-fault investigation is underway.
+  # Source-only inventory. The build omits permission pre-approvals from SKILL.md.
+  allowed-tools:
+    - Bash
+    - Read
+    - Write
+    - WebFetch
+  disallowed-tools:
+    # Use the linked authoritative guides; keep mutation decisions in this agent.
+    - WebSearch
+    - Task
+    - Agent
+
+plugin: coreweave-cks-skills
+
+# Uses existing authorized Kubernetes access; it does not mint API tokens or
+# install tools. The focused setup instructions ship in body.md and references/.
+includes: []
