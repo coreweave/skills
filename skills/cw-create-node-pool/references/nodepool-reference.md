@@ -161,14 +161,17 @@ terraform apply -target=module.nodepool -auto-approve
 
 ## Verify
 
-Context first, on its own — output from a mismatched or unverifiable context
-describes the wrong cluster; never report it as evidence:
+Follow **Step 5 — Verify node delivery** in the skill workflow for the commands
+and interpretation. It checks the kubeconfig Terraform used, binds every read
+to the verified context and created pool, and reports delivery separately from
+Node readiness. Repeat it for each entry in a multi-pool apply.
 
-```bash
-CKS_KCFG=$(awk -F'"' '/^[[:space:]]*cks_kubeconfig_path[[:space:]]*=/{print $2}' terraform.tfvars)
-kubectl --kubeconfig "${CKS_KCFG:?cks_kubeconfig_path is not set}" config current-context
-# Must print the target cluster exactly. On anything else, stop — do not run
-# the proof commands below and do not report their output as evidence.
-kubectl --kubeconfig "$CKS_KCFG" get nodepools
-kubectl --kubeconfig "$CKS_KCFG" get nodes
-```
+Then use **Report the result** at the end of the workflow for the customer-facing
+status block. Include its delivery sequence and full-delivery definition even
+when the observed pool is already delivered or quota-blocked.
+
+Read the target, current, queued, and in-progress counts plus the `Capacity`
+and `Quota` entries in `status.conditions`. Missing status is unverified;
+successful apply alone does not establish node delivery. For condition reasons,
+events, and the next action when a pool is below target, see
+[Node Pool status](https://docs.coreweave.com/products/cks/nodes/nodepool-status).
