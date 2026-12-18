@@ -328,10 +328,10 @@ Every shipped skill needs both kinds, and they live in different repos:
 
 - **Trigger evals** (`evals/`) — at least three positive queries (phrasings
   that should fire your skill) and two negative ones (phrasings that should
-  not). Relevant PRs run corpus validation and, for same-repo branches, the
-  model-based router sweep after environment approval. Pushes to `main` and
-  scheduled runs also evaluate. The `require-trigger-evals` aggregate rejects
-  failed or skipped evals for relevant changes. See
+  not). Relevant PRs run a credential-free preflight. The
+  `require-trigger-evals` check fails if change detection fails or a relevant
+  PR skips or fails preflight. The model measures routing accuracy on relevant
+  pushes to `main` and on the nightly schedule. See
   [`evals/README.md`](evals/README.md).
 - **Correctness evals** — in
   **[coreweave/skills-evals](https://github.com/coreweave/skills-evals)**. That repo
@@ -755,7 +755,7 @@ releases, switch the pin to a tag and simplify this.
 
 ### Reviewing a Renovate pin PR
 
-Renovate proposes the pin change. For eligible same-repo Renovate PRs,
+Renovate proposes the pin change. When Renovate pushes a `renovate/` branch,
 [renovate-build.yml](.github/workflows/renovate-build.yml) rebuilds and commits
 `dist/` and `plugins/` automatically using the configured GitHub App. If that
 job fails or has not run, generated-output and pin-consistency checks can remain

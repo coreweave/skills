@@ -12,7 +12,6 @@ so they need explicit assertions.
 Pure: no network, no credentials. The HTTP call is the one thing not covered
 here; everything that DECIDES is a pure function taking the payload.
 """
-import json
 import subprocess
 import sys
 from pathlib import Path
@@ -24,7 +23,7 @@ SCRIPT = REPO_ROOT / "scripts" / "require_correctness_status.py"
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "correctness-required.yml"
 
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
-import require_correctness_status as rcs  # noqa: E402
+import require_correctness_status as rcs
 
 BOT = {"login": "skills-evals-bot"}
 ALLOWED = {"skills-evals-bot"}
@@ -251,11 +250,12 @@ def test_a_pr_too_large_to_enumerate_requires_a_run(tmp_path, monkeypatch, capsy
     assert "more files than the API will list" in out
 
 
-def test_a_listing_failure_fails_closed(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("error", [RuntimeError, TypeError])
+def test_a_listing_failure_fails_closed(error, monkeypatch, capsys):
     monkeypatch.setenv("GITHUB_TOKEN", "t")
 
     def boom(repo, pr, token):
-        raise RuntimeError("API said no")
+        raise error("API said no")
 
     monkeypatch.setattr(rcs, "fetch_changed_paths", boom)
     assert rcs.main(["--repo", "coreweave/skills", "--sha", SHA, "--pr-number", "7"]) == 1
@@ -286,7 +286,7 @@ def test_the_script_is_stdlib_only():
 
 def test_the_script_runs_standalone():
     p = subprocess.run([sys.executable, str(SCRIPT), "--help"],
-                       capture_output=True, text=True)
+                       check=False, capture_output=True, text=True)
     assert p.returncode == 0
 
 

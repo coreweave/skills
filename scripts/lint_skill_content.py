@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Reject skill content that runs code before anyone can refuse it.
 
 WHY THIS EXISTS
@@ -149,11 +148,11 @@ REFERENCE_LINK_RE = re.compile(r"references/([A-Za-z0-9._-]+\.md)")
 
 GIT_RULES = (
     ("git clone", "git-clone",
-     "`git clone` fetches unpinned HEAD — include the fetch-pinned-ref-arch "
-     "snippet (_snippets/coreweave-cks.md) instead"),
+     ("`git clone` fetches unpinned HEAD — include the fetch-pinned-ref-arch "
+     "snippet (_snippets/coreweave-cks.md) instead")),
     ("git pull", "git-pull",
-     "`git pull` drifts a pinned checkout to branch HEAD — re-run the pinned "
-     "fetch/checkout block instead"),
+     ("`git pull` drifts a pinned checkout to branch HEAD — re-run the pinned "
+     "fetch/checkout block instead")),
 )
 
 

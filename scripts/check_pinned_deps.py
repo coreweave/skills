@@ -158,15 +158,15 @@ def check_single_source(found: dict) -> list[str]:
     ]
     if not sources:
         return [
-            f"[single-source] no {label} found in {'/, '.join(SOURCE_DIRS)}/ — "
-            f"the pin should live in _snippets/coreweave-cks.md"
+            (f"[single-source] no {label} found in {'/, '.join(SOURCE_DIRS)}/ — "
+            f"the pin should live in _snippets/coreweave-cks.md")
         ]
     if len(sources) > 1:
         return [
-            f"[single-source] {label} appears in {len(sources)} source files "
+            (f"[single-source] {label} appears in {len(sources)} source files "
             f"({', '.join(sorted(sources))}) — keep it in the "
             f"fetch-pinned-ref-arch snippet only, so one edit updates every "
-            f"skill that fetches the repo"
+            f"skill that fetches the repo")
         ]
     return []
 
@@ -222,8 +222,8 @@ def check_managers_live() -> list[str]:
     findings = []
     managers = config.get("customManagers") or []
     if not managers:
-        return ["[manager-live] no customManagers in renovate.json5 — the skill "
-                "pins would never be proposed for update"]
+        return [("[manager-live] no customManagers in renovate.json5 — the skill "
+                "pins would never be proposed for update")]
 
     all_files = repo_files()
     for manager in managers:

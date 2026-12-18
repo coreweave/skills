@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Derive the per-skill eval seeds from the skills-evals harness (APPSEC-3967).
 
 `validate_skill_evals.py` lints the *shape* of the seeds. It cannot lint
@@ -104,7 +103,7 @@ class HarnessError(RuntimeError):
 
 def git(harness: Path, *args: str) -> str:
     proc = subprocess.run(["git", "-C", str(harness), *args],
-                          capture_output=True, text=True)
+                          check=False, capture_output=True, text=True)
     if proc.returncode != 0:
         raise HarnessError(f"git {' '.join(args)} failed: "
                            f"{proc.stderr.strip() or proc.stdout.strip()}")
@@ -271,7 +270,7 @@ def standalone_skill_names() -> set[str]:
     """Reuse the validator's manifest scanner so the two scripts cannot
     disagree about what a standalone skill is."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from validate_skill_evals import (  # noqa: E402
+    from validate_skill_evals import (
         standalone_skill_names as names,
     )
     return names()

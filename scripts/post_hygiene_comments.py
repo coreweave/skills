@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Turn hygiene findings into resolvable PR review threads.
 
 WHY THIS EXISTS
@@ -89,7 +88,7 @@ def gh(*args: str, method: str = "GET", body: dict | None = None) -> object:
         cmd += ["--input", "-"]
     result = subprocess.run(
         cmd, input=json.dumps(body) if body is not None else None,
-        capture_output=True, text=True,
+        check=False, capture_output=True, text=True,
     )
     if result.returncode != 0:
         raise RuntimeError(f"gh api failed: {' '.join(cmd)}\n{result.stderr.strip()}")
